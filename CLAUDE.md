@@ -1,0 +1,47 @@
+# Slabworthy
+
+A Django web app for tracking a Pokémon card collection. Later it will check a
+card's centering from phone photos and decide whether grading with PSA, Beckett
+or TAG is worth the fee.
+
+## How to work
+
+This is a portfolio project and the owner needs to be able to explain every file.
+
+- Work in small steps.
+- For each new file, say in two or three sentences what it does and why it exists.
+- Build only what the current task asks for.
+
+## Stack
+
+- Django 6.1 on Python 3.13, from the `slabworthy` conda env
+- PostgreSQL in production, SQLite on the laptop
+- Django templates with Pico CSS and HTMX. No custom JavaScript
+- Docker for packaging, Railway for hosting, GitHub Actions for CI
+- Pillow and OpenCV come later
+
+## Rules
+
+- Secrets, the database URL and the allowed host names come from environment
+  variables. Locally they live in `.env`, which git ignores.
+- Pin every package in `requirements.txt`, including indirect dependencies.
+- Serve the app with gunicorn and static files with WhiteNoise.
+- Never save uploaded files to disk.
+- **Ask before adding any package.** Approved so far: Django, gunicorn,
+  WhiteNoise, psycopg (with its `binary` extra), dj-database-url, python-dotenv,
+  pytest, pytest-django.
+
+## Layout
+
+- `config/`: project settings, root URLs, WSGI entry point
+- `cards/`: the only app; tests are in `cards/tests/`
+
+## Commands
+
+    pip install -r requirements.txt
+    cp .env.example .env          # first time only, then set SECRET_KEY
+    python manage.py migrate
+    python manage.py runserver
+    pytest
+    docker build -t slabworthy .
+    docker run --rm -p 8000:8000 --env-file .env slabworthy
