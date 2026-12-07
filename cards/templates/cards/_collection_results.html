@@ -1,0 +1,27 @@
+{% if form.errors %}
+  <p role="alert">Some filters weren't valid and were ignored.</p>
+{% endif %}
+{% if items %}
+  <p><small>{{ items|length }} {{ items|length|pluralize:"entry,entries" }}{% if is_filtered %} matching{% endif %}</small></p>
+  <div class="card-grid">
+    {% for item in items %}
+      <article>
+        {% if item.card.image_url %}
+          <img src="{{ item.card.image_url }}/low.webp" alt="{{ item.card.name }}" loading="lazy">
+        {% else %}
+          <p><em>No image</em></p>
+        {% endif %}
+        <strong>{{ item.card.name }}</strong><br>
+        <small>
+          {{ item.card.set_name }}<br>
+          {{ item.get_variant_display }} · {{ item.get_condition_display }}<br>
+          Quantity: {{ item.quantity }}<br>
+          {% if item.price is None %}No price{% else %}${{ item.price|floatformat:"2g" }} each{% endif %}
+        </small><br>
+        <a href="{% url 'edit_item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">Edit</a>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <p>No cards match.</p>
+{% endif %}

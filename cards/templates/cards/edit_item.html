@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ item.card.name }}{% endblock %}
+
+{% block content %}
+  <h1>{{ item.card.name }}</h1>
+  <p>{{ item.card.set_name }} · #{{ item.card.number }} · {{ item.get_variant_display }}</p>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {{ form }}
+    <button type="submit">Save changes</button>
+  </form>
+  <p><a href="{{ next }}">Cancel</a></p>
+
+  {# Opening this first stops a stray tap from deleting anything. #}
+  <details>
+    <summary>Remove from collection</summary>
+    <form method="post" action="{% url 'remove_item' item.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="contrast">Yes, remove it</button>
+    </form>
+  </details>
+{% endblock %}

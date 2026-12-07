@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# Going back reloads from the server, so filter boxes always match the URL. #}
+  <meta name="htmx-config"
+        content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
   <title>{% block title %}Slabworthy{% endblock %} · Slabworthy</title>
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css"
@@ -11,6 +14,18 @@
   <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js"
           integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
           crossorigin="anonymous" defer></script>
+  <style>
+    /* Narrow screens: let the nav wrap and drop the username to save room. */
+    nav, nav ul { flex-wrap: wrap; }
+    @media (max-width: 36rem) { .nav-user { display: none; } }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+      gap: 0.75rem;
+    }
+    .card-grid article { margin: 0; padding: 0.75rem; overflow-wrap: anywhere; }
+    .card-grid img { display: block; margin: 0 auto 0.5rem; }
+  </style>
 </head>
 <body>
   <header class="container">
@@ -22,7 +37,7 @@
         {% if user.is_authenticated %}
           <li><a href="{% url 'my_collection' %}">My Collection</a></li>
           <li><a href="{% url 'add_card_search' %}">Add Card</a></li>
-          <li>{{ user.get_username }}</li>
+          <li class="nav-user">{{ user.get_username }}</li>
           <li>
             {# Django only allows logging out with a POST request. #}
             <form method="post" action="{% url 'logout' %}" style="margin: 0">
@@ -39,6 +54,9 @@
   </header>
 
   <main class="container">
+    {% for message in messages %}
+      <p role="status"><mark>{{ message }}</mark></p>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
 

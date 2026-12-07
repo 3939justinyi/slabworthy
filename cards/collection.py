@@ -1,4 +1,4 @@
-"""Saving a card to someone's collection."""
+"""Every change to a user's collection."""
 
 from django.db import transaction
 from django.db.models import F
@@ -55,3 +55,34 @@ def add_to_collection(user, card_data, variant, condition, quantity):
             defaults={"price_usd": price},
         )
     return card
+
+
+@transaction.atomic
+def update_item(item, *, quantity, condition, notes):
+    """Edit a row, merging it into another if the two would now match.
+
+    Returns the row that survives.
+    """
+    match = (
+        CollectionItem.objects.select_for_update()
+        .filter(
+            user=item.user,
+            card=item.card,
+            variant=item.variant,
+            condition=condition,
+        )
+        .exclude(pk=item.pk)
+        .first()
+    )
+    if match is None:
+        item.quantity, item.condition, item.notes = quantity, condition, notes
+        item.save(update_fields=["quantity", "condition", "notes"])
+        return item
+
+    match.quantity += quantity
+    # Keep both sets of notes (once if identical) and the earlier date.
+    match.notes = "\n".join(dict.fromkeys(n for n in [match.notes, notes] if n))
+    match.added_at = min(match.added_at, item.added_at)
+    match.save(update_fields=["quantity", "notes", "added_at"])
+    item.delete()
+    return match

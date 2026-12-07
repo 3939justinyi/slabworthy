@@ -1,14 +1,18 @@
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.http import Http404
-from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+from django.views.decorators.vary import vary_on_headers
 from django.views.generic import CreateView
 
-from . import tcgdex
-from .collection import add_to_collection
-from .forms import AddCardForm
+from . import queries, tcgdex
+from .collection import add_to_collection, update_item
+from .forms import AddCardForm, CollectionFilterForm, EditItemForm
 
 
 class SignUpView(CreateView):
@@ -25,10 +29,69 @@ class SignUpView(CreateView):
 
 
 @login_required
+# One URL returns a full page or a fragment, so caches must tell them apart.
+@vary_on_headers("HX-Request")
 def my_collection(request):
-    # Start from the user, so other people's rows can't be included.
-    items = request.user.collection_items.select_related("card")
-    return render(request, "cards/my_collection.html", {"items": items})
+    form = CollectionFilterForm(request.GET, types=queries.owned_types(request.user))
+    filters = form.filters()
+    context = {
+        "form": form,
+        "items": queries.collection_items(request.user, **filters),
+        "is_filtered": any(name != "sort" for name in filters),
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "cards/_collection_results.html", context)
+    context["value"] = queries.collection_value(request.user)
+    context["has_cards"] = queries.user_items(request.user).exists()
+    return render(request, "cards/my_collection.html", context)
+
+
+def _return_url(request):
+    """Back to the filtered view the user came from, if it is on this site."""
+    url = request.POST.get("next") or request.GET.get("next")
+    if url and url_has_allowed_host_and_scheme(
+        url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return url
+    return reverse("my_collection")
+
+
+@login_required
+def edit_item(request, pk):
+    # Another user's row is simply not found.
+    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    form = EditItemForm(
+        request.POST or None,
+        initial={
+            "quantity": item.quantity,
+            "condition": item.condition,
+            "notes": item.notes,
+        },
+    )
+    if form.is_valid():
+        kept = update_item(item, **form.cleaned_data)
+        if kept.pk != pk:
+            messages.success(
+                request,
+                f"Merged with your other {kept.get_condition_display()} copies of "
+                f"{kept.card.name}. You now have {kept.quantity}.",
+            )
+        return redirect(_return_url(request))
+    return render(
+        request,
+        "cards/edit_item.html",
+        {"item": item, "form": form, "next": _return_url(request)},
+    )
+
+
+@login_required
+@require_POST
+def remove_item(request, pk):
+    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    name = item.card.name
+    item.delete()
+    messages.success(request, f"Removed {name} from your collection.")
+    return redirect(_return_url(request))
 
 
 @login_required

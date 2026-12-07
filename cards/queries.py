@@ -1,0 +1,108 @@
+"""Every read of a user's collection. Views call these; nothing here writes."""
+
+from decimal import Decimal
+
+from django.db.models import (
+    Case,
+    DecimalField,
+    F,
+    IntegerField,
+    OuterRef,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+    When,
+)
+
+from .models import Card, CollectionItem, PokemonType, PriceSnapshot
+
+SORT_CHOICES = [
+    ("newest", "Newest first"),
+    ("price_high", "Price: high to low"),
+    ("price_low", "Price: low to high"),
+    ("condition", "Condition: Near Mint first"),
+    ("card_type", "Card type: Pokémon, Trainer, Energy"),
+]
+
+
+def user_items(user):
+    """The user's rows. Everything else starts here, so nobody sees another's."""
+    return CollectionItem.objects.filter(user=user).select_related("card")
+
+
+def _with_price(items):
+    """Add .price: the newest snapshot for the row's card and variant, or None."""
+    latest = PriceSnapshot.objects.filter(
+        card=OuterRef("card"), variant=OuterRef("variant")
+    ).order_by("-date")
+    return items.annotate(price=Subquery(latest.values("price_usd")[:1]))
+
+
+def _position(field, values):
+    """Sort by a value's place in a list instead of alphabetically."""
+    return Case(
+        # Q() matters: When() has its own "condition" argument.
+        *[When(Q(**{field: v}), then=Value(i)) for i, v in enumerate(values)],
+        output_field=IntegerField(),
+    )
+
+
+def _ordering(sort):
+    if sort == "price_high":
+        return F("price").desc(nulls_last=True)
+    if sort == "price_low":
+        return F("price").asc(nulls_last=True)
+    if sort == "condition":
+        # Condition and Supertype list their values in the order we want.
+        return _position("condition", CollectionItem.Condition.values).asc()
+    if sort == "card_type":
+        return _position("card__supertype", Card.Supertype.values).asc()
+    return F("added_at").desc()
+
+
+def collection_items(
+    user,
+    *,
+    search="",
+    condition="",
+    pokemon_type=None,
+    min_price=None,
+    max_price=None,
+    sort="newest",
+):
+    """The main collection query. Empty arguments don't filter anything."""
+    items = _with_price(user_items(user))
+    if search:
+        items = items.filter(card__name__icontains=search)
+    if condition:
+        items = items.filter(condition=condition)
+    if pokemon_type:
+        items = items.filter(card__types=pokemon_type)
+    # A row with no price matches neither bound.
+    if min_price is not None:
+        items = items.filter(price__gte=min_price)
+    if max_price is not None:
+        items = items.filter(price__lte=max_price)
+    # Name and ID break ties, so the order never shuffles between requests.
+    return items.order_by(_ordering(sort), "card__name", "pk")
+
+
+def collection_value(user):
+    """Total value of every priced copy, and how many copies have no price."""
+    totals = _with_price(user_items(user)).aggregate(
+        total=Sum(
+            F("price") * F("quantity"),
+            output_field=DecimalField(max_digits=14, decimal_places=2),
+        ),
+        unpriced=Sum("quantity", filter=Q(price__isnull=True)),
+    )
+    return {
+        "total": totals["total"] or Decimal("0.00"),
+        "unpriced": totals["unpriced"] or 0,
+    }
+
+
+def owned_types(user):
+    """Pokémon types that appear in this collection, for the filter list."""
+    return PokemonType.objects.filter(cards__collection_items__user=user).distinct()

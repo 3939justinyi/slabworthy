@@ -35,6 +35,8 @@ This is a portfolio project and the owner needs to be able to explain every file
 
 - `config/`: project settings, root URLs, WSGI entry point
 - `cards/`: the only app; tests are in `cards/tests/`
+- `cards/queries.py`: every read of a user's collection
+- `cards/collection.py`: every change to a user's collection
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
 

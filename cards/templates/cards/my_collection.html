@@ -4,32 +4,39 @@
 
 {% block content %}
   <h1>My Collection</h1>
-  {% if items %}
-    <div class="overflow-auto">
-      <table>
-        <thead>
-          <tr>
-            <th>Card</th>
-            <th>Set</th>
-            <th>Number</th>
-            <th>Variant</th>
-            <th>Condition</th>
-            <th>Quantity</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in items %}
-            <tr>
-              <td>{{ item.card.name }}</td>
-              <td>{{ item.card.set_name }}</td>
-              <td>{{ item.card.number }}</td>
-              <td>{{ item.get_variant_display }}</td>
-              <td>{{ item.get_condition_display }}</td>
-              <td>{{ item.quantity }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  {% if has_cards %}
+    <p>
+      Total value: <strong>${{ value.total|floatformat:"2g" }}</strong>
+      {% if value.unpriced %}
+        <br><small>{{ value.unpriced }} card{{ value.unpriced|pluralize }} with no price left out.</small>
+      {% endif %}
+    </p>
+
+    {# HTMX reloads only the results and puts the choices in the URL. #}
+    <form method="get" action="{% url 'my_collection' %}"
+          hx-get="{% url 'my_collection' %}"
+          hx-target="#results"
+          hx-trigger="input delay:400ms, submit"
+          hx-push-url="true"
+          hx-sync="this:replace">
+      <label>{{ form.search.label }} {{ form.search }}</label>
+      <details {% if request.GET %}open{% endif %}>
+        <summary>Sort and filter</summary>
+        <label>{{ form.sort.label }} {{ form.sort }}</label>
+        <div class="grid">
+          <label>{{ form.condition.label }} {{ form.condition }}</label>
+          <label>{{ form.pokemon_type.label }} {{ form.pokemon_type }}</label>
+        </div>
+        <div class="grid">
+          <label>{{ form.min_price.label }} {{ form.min_price }}</label>
+          <label>{{ form.max_price.label }} {{ form.max_price }}</label>
+        </div>
+        <a href="{% url 'my_collection' %}">Clear all</a>
+      </details>
+    </form>
+
+    <div id="results">
+      {% include "cards/_collection_results.html" %}
     </div>
   {% else %}
     <p>You haven't added any cards yet. <a href="{% url 'add_card_search' %}">Add one</a>.</p>
