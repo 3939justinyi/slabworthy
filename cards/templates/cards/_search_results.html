@@ -1,0 +1,22 @@
+{% if failed %}
+  <p role="alert">Couldn't reach TCGdex. Please try again in a moment.</p>
+{% elif results %}
+  <p><small>Showing {{ results|length }} result{{ results|length|pluralize }}.{% if results|length == max_results %} Add more detail to narrow the search.{% endif %}</small></p>
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem">
+    {% for card in results %}
+      <a href="{% url 'add_card' card.id %}">
+        <article>
+          {% if card.image %}
+            <img src="{{ card.image }}/low.webp" alt="{{ card.name }}" loading="lazy">
+          {% else %}
+            <p><em>No image</em></p>
+          {% endif %}
+          <strong>{{ card.name }}</strong><br>
+          <small>{{ card.set_name }} · #{{ card.number }}</small>
+        </article>
+      </a>
+    {% endfor %}
+  </div>
+{% elif searched %}
+  <p>No cards found.</p>
+{% endif %}

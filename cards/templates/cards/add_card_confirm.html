@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Add {{ card.name }}{% endblock %}
+
+{% block content %}
+  <h1>{{ card.name }}</h1>
+  <p>{{ card.set.name }} · #{{ card.localId }}</p>
+  <div class="grid">
+    <div>
+      {% if card.image %}
+        <img src="{{ card.image }}/high.webp" alt="{{ card.name }}" style="max-width: 20rem; width: 100%">
+      {% else %}
+        <p><em>No image</em></p>
+      {% endif %}
+    </div>
+    <div>
+      {% if variants %}
+        <form method="post">
+          {% csrf_token %}
+          {{ form }}
+          <button type="submit">Add to my collection</button>
+        </form>
+      {% else %}
+        <p>TCGdex lists no variants for this card, so it can't be added yet.</p>
+      {% endif %}
+      <p><a href="{% url 'add_card_search' %}">Back to search</a></p>
+    </div>
+  </div>
+{% endblock %}

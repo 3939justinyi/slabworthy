@@ -29,12 +29,14 @@ This is a portfolio project and the owner needs to be able to explain every file
 - Never save uploaded files to disk.
 - **Ask before adding any package.** Approved so far: Django, gunicorn,
   WhiteNoise, psycopg (with its `binary` extra), dj-database-url, python-dotenv,
-  pytest, pytest-django.
+  pytest, pytest-django, requests.
 
 ## Layout
 
 - `config/`: project settings, root URLs, WSGI entry point
 - `cards/`: the only app; tests are in `cards/tests/`
+- `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
+  network (`cards/tests/conftest.py` blocks it)
 
 ## Commands
 

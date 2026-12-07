@@ -32,6 +32,6 @@
       </table>
     </div>
   {% else %}
-    <p>You haven't added any cards yet.</p>
+    <p>You haven't added any cards yet. <a href="{% url 'add_card_search' %}">Add one</a>.</p>
   {% endif %}
 {% endblock %}

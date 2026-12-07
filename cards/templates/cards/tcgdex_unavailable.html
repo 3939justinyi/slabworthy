@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}TCGdex unavailable{% endblock %}
+
+{% block content %}
+  <h1>Couldn't reach TCGdex</h1>
+  <p>Nothing was saved. Please try again in a moment.</p>
+  <p><a href="{% url 'add_card_search' %}">Back to search</a></p>
+{% endblock %}

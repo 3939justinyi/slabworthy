@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Add Card{% endblock %}
+
+{% block content %}
+  <h1>Add Card</h1>
+  {# HTMX searches 400 ms after typing stops and cancels any older search. #}
+  <form hx-get="{% url 'card_search' %}"
+        hx-target="#results"
+        hx-trigger="input delay:400ms, submit"
+        hx-sync="this:replace">
+    <div class="grid">
+      <label>Name <input type="search" name="name" autocomplete="off" autofocus></label>
+      <label>Set <input type="search" name="set" autocomplete="off"></label>
+      <label>Number <input type="search" name="number" autocomplete="off"></label>
+    </div>
+  </form>
+  <div id="results"></div>
+{% endblock %}
