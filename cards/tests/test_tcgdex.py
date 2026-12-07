@@ -106,3 +106,12 @@ def test_pocket_card_cannot_be_fetched(fake_tcgdex):
 
     with pytest.raises(tcgdex.CardNotFound):
         tcgdex.get_card("A1-001")
+
+
+def test_failures_are_logged(fake_tcgdex, caplog):
+    fake_tcgdex.error = requests.Timeout("timed out")
+
+    with pytest.raises(tcgdex.TCGdexError):
+        tcgdex.get_card("swsh3-136")
+
+    assert "cards/swsh3-136 failed: timed out" in caplog.text

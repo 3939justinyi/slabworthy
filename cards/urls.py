@@ -6,6 +6,7 @@ from . import views
 
 urlpatterns = [
     path("", RedirectView.as_view(pattern_name="my_collection")),
+    path("healthz/", views.healthz, name="healthz"),
     path("collection/", views.my_collection, name="my_collection"),
     path("collection/<int:pk>/edit/", views.edit_item, name="edit_item"),
     path("collection/<int:pk>/remove/", views.remove_item, name="remove_item"),

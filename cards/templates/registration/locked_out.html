@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+
+{% block title %}Too many attempts{% endblock %}
+
+{% block content %}
+  <h1>Too many log-in attempts</h1>
+  <p>Wait 15 minutes, then <a href="{% url 'login' %}">try again</a>.</p>
+{% endblock %}

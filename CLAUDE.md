@@ -29,7 +29,7 @@ This is a portfolio project and the owner needs to be able to explain every file
 - Never save uploaded files to disk.
 - **Ask before adding any package.** Approved so far: Django, gunicorn,
   WhiteNoise, psycopg (with its `binary` extra), dj-database-url, python-dotenv,
-  pytest, pytest-django, requests.
+  pytest, pytest-django, requests, django-axes.
 
 ## Layout
 
@@ -39,6 +39,17 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/collection.py`: every change to a user's collection
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
+
+## Deployment (Railway)
+
+Built from the `Dockerfile`. Two settings live in the Railway dashboard, because
+`railway.json` is deprecated:
+
+- Pre-deploy command: `python manage.py migrate --noinput`
+- Healthcheck path: `/healthz/`
+
+Variables to set: `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`).
+Railway provides `PORT` and `RAILWAY_PUBLIC_DOMAIN`.
 
 ## Commands
 

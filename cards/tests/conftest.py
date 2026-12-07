@@ -94,6 +94,18 @@ def no_network(request, monkeypatch):
     monkeypatch.setattr(requests.Session, "request", blocked)
 
 
+@pytest.fixture(autouse=True)
+def test_friendly_settings(settings):
+    """Tests use plain HTTP, whatever DEBUG is where they run."""
+    settings.SECURE_SSL_REDIRECT = False
+    # The real storage needs collectstatic to have run (admin pages use it).
+    settings.STORAGES = settings.STORAGES | {
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        }
+    }
+
+
 @pytest.fixture
 def fake_tcgdex(monkeypatch):
     fake = FakeTCGdex()

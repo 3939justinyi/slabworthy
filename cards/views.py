@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -15,6 +15,11 @@ from .collection import add_to_collection, update_item
 from .forms import AddCardForm, CollectionFilterForm, EditItemForm
 
 
+def healthz(request):
+    """Railway calls this to see that a new deploy is up before using it."""
+    return HttpResponse("ok", content_type="text/plain")
+
+
 class SignUpView(CreateView):
     """Create an account and log the new user straight in."""
 
@@ -24,7 +29,12 @@ class SignUpView(CreateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        login(self.request, self.object)
+        # With two backends configured, login() has to be told which one.
+        login(
+            self.request,
+            self.object,
+            backend="django.contrib.auth.backends.ModelBackend",
+        )
         return response
 
 

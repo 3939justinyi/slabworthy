@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
@@ -26,18 +27,53 @@ load_dotenv(BASE_DIR / '.env')
 
 
 # Environment-specific settings
-# SECRET_KEY and DATABASE_URL have no defaults, so a missing one stops startup.
+# SECRET_KEY and DATABASE_URL have no fallbacks. If either is missing or empty
+# the app refuses to start, rather than running on a default key or SQLite.
+
+for name in ('SECRET_KEY', 'DATABASE_URL'):
+    if not os.environ.get(name):
+        raise ImproperlyConfigured(f'Set the {name} environment variable.')
 
 SECRET_KEY = os.environ['SECRET_KEY']
 
-DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+# Off unless the variable says True.
+DEBUG = os.environ.get('DEBUG', '').lower() == 'true'
 
-# Comma-separated, for example "localhost,127.0.0.1"
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get('ALLOWED_HOSTS', '').split(',')
-    if host.strip()
-]
+
+def env_list(name):
+    """A comma-separated environment variable as a list."""
+    return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
+
+
+# For example "localhost,127.0.0.1"
+ALLOWED_HOSTS = env_list('ALLOWED_HOSTS')
+# Full origins, for example "https://slabworthy.example"
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
+
+# Railway's health checks arrive under this host name.
+ALLOWED_HOSTS.append('healthcheck.railway.app')
+
+# Railway sets this once the service has a domain, so it needn't be typed twice.
+RAILWAY_PUBLIC_DOMAIN = os.environ.get('RAILWAY_PUBLIC_DOMAIN')
+if RAILWAY_PUBLIC_DOMAIN:
+    ALLOWED_HOSTS.append(RAILWAY_PUBLIC_DOMAIN)
+    CSRF_TRUSTED_ORIGINS += [f'https://{RAILWAY_PUBLIC_DOMAIN}']
+
+
+# HTTPS
+# Railway's proxy handles HTTPS and forwards plain HTTP to the app, naming the
+# original scheme in this header. Without it Django thinks every request is
+# insecure, and form posts fail the CSRF origin check.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+SECURE_SSL_REDIRECT = not DEBUG
+# Railway's health check must get a 200, not a redirect.
+SECURE_REDIRECT_EXEMPT = [r'^healthz/$']
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+# How long browsers insist on HTTPS. It can't be undone before it expires, so it
+# starts at an hour; raise it once the live site works.
+SECURE_HSTS_SECONDS = 0 if DEBUG else int(os.environ.get('SECURE_HSTS_SECONDS', '3600'))
 
 
 # Application definition
@@ -49,6 +85,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',
     'cards',
 ]
 
@@ -61,6 +98,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Last, so it can turn a refused login into the "locked out" page.
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -86,9 +125,6 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-if not os.environ.get('DATABASE_URL'):
-    raise ImproperlyConfigured('Set the DATABASE_URL environment variable.')
-
 DATABASES = {'default': dj_database_url.config(conn_max_age=600, conn_health_checks=True)}
 
 
@@ -111,12 +147,45 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+# Logging
+# Errors, with tracebacks, go to the console, which is what Railway records.
+# Django's default only prints them when DEBUG is on.
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'simple': {'format': '{levelname} {name}: {message}', 'style': '{'}},
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'simple'}},
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        'django': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+    },
+}
+
+
 # Accounts
 # These are URL names from cards/urls.py.
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'my_collection'
 LOGOUT_REDIRECT_URL = 'login'
+
+# Login attempt limiting (django-axes). Covers the site's login and the admin's.
+AUTHENTICATION_BACKENDS = [
+    # First, so a locked-out attempt is refused before the password is checked.
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+# Count each username and IP address together, so a stranger guessing at your
+# username can't lock you out from your own connection.
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_RESET_ON_SUCCESS = True
+# Otherwise every further attempt would restart the 15 minutes.
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_CLIENT_IP_CALLABLE = 'cards.security.client_ip'
+AXES_LOCKOUT_TEMPLATE = 'registration/locked_out.html'
 
 
 # Internationalization
@@ -155,8 +224,13 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # 20 MB
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# The app sends no email yet. On a laptop any message prints to the console; in
+# production no mailer is configured, so nothing can look sent when it wasn't.
+MAILERS = (
+    {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
+    if DEBUG
+    else {}
+)
+# Having no mailer is deliberate, and the warning would otherwise print on every
+# deploy. Remove this line when the app starts sending email.
+SILENCED_SYSTEM_CHECKS = ['mail.W001']

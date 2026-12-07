@@ -1,5 +1,6 @@
 """Everything that talks to the TCGdex API. Nothing here touches the database."""
 
+import logging
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -7,6 +8,8 @@ import requests
 from django.core.cache import cache
 
 from .models import Variant
+
+logger = logging.getLogger(__name__)
 
 BASE_URL = "https://api.tcgdex.net/v2/en"
 TIMEOUT_SECONDS = 10
@@ -44,6 +47,8 @@ def _get(path, params=None):
         response.raise_for_status()
         return response.json()
     except requests.RequestException as error:
+        # The user sees a friendly message, so record the real reason here.
+        logger.error("TCGdex request for %s failed: %s", path, error)
         raise TCGdexError(path) from error
 
 
