@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Slabworthy{% endblock %} · Slabworthy</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css"
+        integrity="sha384-L1dWfspMTHU/ApYnFiMz2QID/PlP1xCW9visvBdbEkOLkSSWsP6ZJWhPw6apiXxU"
+        crossorigin="anonymous">
+</head>
+<body>
+  <header class="container">
+    <nav>
+      <ul>
+        <li><a href="{% url 'my_collection' %}"><strong>Slabworthy</strong></a></li>
+      </ul>
+      <ul>
+        {% if user.is_authenticated %}
+          <li><a href="{% url 'my_collection' %}">My Collection</a></li>
+          <li>{{ user.get_username }}</li>
+          <li>
+            {# Django only allows logging out with a POST request. #}
+            <form method="post" action="{% url 'logout' %}" style="margin: 0">
+              {% csrf_token %}
+              <button type="submit" class="outline" style="margin: 0">Log out</button>
+            </form>
+          </li>
+        {% else %}
+          <li><a href="{% url 'login' %}">Log in</a></li>
+          <li><a href="{% url 'signup' %}">Sign up</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container">
+    <hr>
+    <small>Slabworthy isn't affiliated with The Pokémon Company, PSA, Beckett or TAG.</small>
+  </footer>
+</body>
+</html>
