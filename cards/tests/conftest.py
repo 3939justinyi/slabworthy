@@ -57,6 +57,7 @@ class FakeTCGdex:
     def __init__(self):
         self.responses = {
             "sets": SETS,
+            "series/tcgp": {"sets": [{"id": "A1"}, {"id": "P-A"}]},
             "cards": [],
             "cards/swsh3-136": copy.deepcopy(FURRET),
         }
@@ -74,15 +75,23 @@ class FakeTCGdex:
         return FakeResponse(self.responses[path])
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--live", action="store_true", help="also run tests against the real TCGdex"
+    )
+
+
 @pytest.fixture(autouse=True)
-def no_network(monkeypatch):
+def no_network(request, monkeypatch):
     """Any request a test forgot to fake fails loudly."""
+    cache.clear()
+    if request.node.get_closest_marker("live") and request.config.getoption("--live"):
+        return
 
     def blocked(*args, **kwargs):
         raise AssertionError("A test tried to use the network")
 
     monkeypatch.setattr(requests.Session, "request", blocked)
-    cache.clear()
 
 
 @pytest.fixture

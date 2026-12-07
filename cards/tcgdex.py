@@ -12,6 +12,7 @@ BASE_URL = "https://api.tcgdex.net/v2/en"
 TIMEOUT_SECONDS = 10
 MAX_RESULTS = 20
 SET_CACHE_SECONDS = 24 * 60 * 60
+POCKET_SERIES = "tcgp"  # Pokémon TCG Pocket: digital cards nobody can grade
 
 # TCGdex's TCGplayer price keys for each variant. Older sets name them
 # differently from newer ones. A 1st Edition card never borrows an unlimited
@@ -46,6 +47,18 @@ def _get(path, params=None):
         raise TCGdexError(path) from error
 
 
+# TCGdex's filters have quirks that the search code works around. They were found
+# by trying the real API, and "pytest --live" checks that they still behave this
+# way.
+#
+# 1. "eq:" with one all-digit value, such as localId=eq:4, returns nothing.
+#    With two or more values joined by "|" it matches exactly, so a value with
+#    no other spelling is sent twice: eq:136|136.
+# 2. "eq:" is case-sensitive, so tg05 alone would miss TG05.
+# 3. To exclude several sets, "neq:" must be repeated once per set
+#    (set.id=neq:A1&set.id=neq:A2). Joined with "|" it excludes nothing.
+
+
 def number_filter(number):
     """An exact-match filter that treats 4, 04 and 004 as the same number."""
     number = number.replace("|", "")
@@ -53,10 +66,7 @@ def number_filter(number):
         bare = number.lstrip("0") or "0"
         forms = list(dict.fromkeys([bare, bare.zfill(2), bare.zfill(3)]))
     else:
-        # "eq:" is case-sensitive, so tg05 must also be sent as TG05.
         forms = list(dict.fromkeys([number, number.upper(), number.lower()]))
-    # TCGdex returns nothing for a single number after "eq:", but matches
-    # correctly when given two or more values, so a lone value is repeated.
     if len(forms) == 1:
         forms = forms * 2
     return "eq:" + "|".join(forms)
@@ -67,6 +77,15 @@ def _set_names():
     return cache.get_or_set(
         "tcgdex:set-names",
         lambda: {s["id"]: s["name"] for s in _get("sets")},
+        SET_CACHE_SECONDS,
+    )
+
+
+def _pocket_set_ids():
+    """IDs of the Pocket sets, cached for a day like the set names."""
+    return cache.get_or_set(
+        "tcgdex:pocket-set-ids",
+        lambda: [s["id"] for s in _get(f"series/{POCKET_SERIES}")["sets"]],
         SET_CACHE_SECONDS,
     )
 
@@ -82,6 +101,9 @@ def search_cards(name="", set_name="", number=""):
         params["localId"] = number_filter(number)
     if not params:
         return []
+    # Excluded by TCGdex itself, so a page of results is never left short.
+    # requests sends a list as the same parameter repeated.
+    params["set.id"] = [f"neq:{set_id}" for set_id in _pocket_set_ids()]
     params["pagination:page"] = 1
     params["pagination:itemsPerPage"] = MAX_RESULTS
 
@@ -108,7 +130,11 @@ def get_card(tcgdex_id):
     """The full TCGdex record for one card, including its prices."""
     if tcgdex_id in {".", ".."}:
         raise CardNotFound(tcgdex_id)
-    return _get(f"cards/{quote(tcgdex_id, safe='')}")
+    card = _get(f"cards/{quote(tcgdex_id, safe='')}")
+    # Search hides Pocket cards; this also stops one being added by its URL.
+    if card["set"]["id"] in _pocket_set_ids():
+        raise CardNotFound(tcgdex_id)
+    return card
 
 
 def available_variants(card_data):

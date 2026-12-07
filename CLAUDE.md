@@ -45,5 +45,6 @@ This is a portfolio project and the owner needs to be able to explain every file
     python manage.py migrate
     python manage.py runserver
     pytest
+    pytest --live                 # also check the real TCGdex
     docker build -t slabworthy .
     docker run --rm -p 8000:8000 --env-file .env slabworthy

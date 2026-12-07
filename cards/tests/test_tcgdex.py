@@ -12,8 +12,7 @@ from cards.models import Variant
 def test_padded_and_unpadded_numbers_search_the_same(fake_tcgdex, typed):
     tcgdex.search_cards(number=typed)
 
-    path, params = fake_tcgdex.calls[0]
-    assert path == "cards"
+    params = dict(fake_tcgdex.calls)["cards"]
     assert params["localId"] == "eq:4|04|004"
 
 
@@ -36,7 +35,7 @@ def test_search_is_capped_and_adds_set_names(fake_tcgdex):
 
     results = tcgdex.search_cards(name="pine", set_name="violet")
 
-    params = fake_tcgdex.calls[0][1]
+    params = dict(fake_tcgdex.calls)["cards"]
     assert params["name"] == "pine"
     assert params["set.name"] == "violet"
     assert params["pagination:itemsPerPage"] == 20
@@ -67,7 +66,8 @@ def test_set_list_is_cached_for_a_day(fake_tcgdex, monkeypatch):
     tcgdex.search_cards(name="pineco")
 
     assert [path for path, _ in fake_tcgdex.calls].count("sets") == 1
-    assert timeouts == [24 * 60 * 60]
+    # One for the set names and one for the Pocket set IDs, each stored once.
+    assert timeouts == [24 * 60 * 60] * 2
 
 
 def test_network_failure_becomes_tcgdex_error(fake_tcgdex):
@@ -92,3 +92,17 @@ def test_market_price(variant, prices, expected):
     price = tcgdex.market_price({"pricing": {"tcgplayer": prices}}, variant)
 
     assert price == (Decimal(expected) if expected else None)
+
+
+def test_search_excludes_every_pocket_set(fake_tcgdex):
+    tcgdex.search_cards(name="pikachu")
+
+    params = dict(fake_tcgdex.calls)["cards"]
+    assert params["set.id"] == ["neq:A1", "neq:P-A"]
+
+
+def test_pocket_card_cannot_be_fetched(fake_tcgdex):
+    fake_tcgdex.responses["cards/A1-001"] = {"id": "A1-001", "set": {"id": "A1"}}
+
+    with pytest.raises(tcgdex.CardNotFound):
+        tcgdex.get_card("A1-001")
