@@ -1,0 +1,134 @@
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models
+
+
+class Variant(models.TextChoices):
+    """Printings of a card. Stored values are TCGdex's own variant names."""
+
+    NORMAL = "normal", "Normal"
+    HOLO = "holo", "Holo"
+    REVERSE = "reverse", "Reverse Holo"
+    FIRST_EDITION = "firstEdition", "1st Edition"
+    W_PROMO = "wPromo", "W Promo"
+
+
+class PokemonType(models.Model):
+    """An energy type such as Fire or Water. A card can have several."""
+
+    name = models.CharField(max_length=30, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "Pokémon type"
+
+    def __str__(self):
+        return self.name
+
+
+class Card(models.Model):
+    """Catalog data copied from TCGdex, shared by everyone who owns the card."""
+
+    class Supertype(models.TextChoices):
+        POKEMON = "Pokemon", "Pokémon"
+        TRAINER = "Trainer", "Trainer"
+        ENERGY = "Energy", "Energy"
+
+    tcgdex_id = models.CharField("TCGdex ID", max_length=50, unique=True)
+    name = models.CharField(max_length=200)
+    set_id = models.CharField(max_length=50)
+    set_name = models.CharField(max_length=200)
+    number = models.CharField(max_length=20)
+    rarity = models.CharField(max_length=50, blank=True)
+    supertype = models.CharField(max_length=10, choices=Supertype)
+    types = models.ManyToManyField(
+        PokemonType, blank=True, related_name="cards", verbose_name="Pokémon types"
+    )
+    # TCGdex gives a base URL; a suffix such as /high.webp makes it an image.
+    image_url = models.URLField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["name", "tcgdex_id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.set_name} #{self.number})"
+
+
+class CollectionItem(models.Model):
+    """Copies of one card, in one variant and condition, owned by one user."""
+
+    class Condition(models.TextChoices):
+        NEAR_MINT = "NM", "Near Mint"
+        LIGHTLY_PLAYED = "LP", "Lightly Played"
+        MODERATELY_PLAYED = "MP", "Moderately Played"
+        HEAVILY_PLAYED = "HP", "Heavily Played"
+        DAMAGED = "DMG", "Damaged"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="collection_items",
+    )
+    card = models.ForeignKey(
+        Card, on_delete=models.PROTECT, related_name="collection_items"
+    )
+    variant = models.CharField(max_length=20, choices=Variant)
+    quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    condition = models.CharField(
+        max_length=3, choices=Condition, default=Condition.NEAR_MINT
+    )
+    notes = models.TextField(blank=True)
+    added_at = models.DateTimeField("date added", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-added_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "card", "variant", "condition"],
+                name="unique_collection_item",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1),
+                name="collection_item_quantity_at_least_1",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.quantity} x {self.card.name} "
+            f"({self.get_variant_display()}, {self.get_condition_display()})"
+        )
+
+
+class PriceSnapshot(models.Model):
+    """The raw (ungraded) price of one variant of a card on one date."""
+
+    card = models.ForeignKey(
+        Card, on_delete=models.CASCADE, related_name="price_snapshots"
+    )
+    variant = models.CharField(max_length=20, choices=Variant)
+    date = models.DateField()
+    price_usd = models.DecimalField(
+        "price (USD)",
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+
+    class Meta:
+        ordering = ["-date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["card", "variant", "date"], name="unique_price_snapshot"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(price_usd__gte=0),
+                name="price_snapshot_price_not_negative",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.card.name} ({self.get_variant_display()}) "
+            f"${self.price_usd} on {self.date}"
+        )
