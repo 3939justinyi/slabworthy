@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Track your Pokémon cards{% endblock %}
+
+{% block content %}
+  <hgroup>
+    <h1>Know what your Pokémon cards are worth</h1>
+    <p>Slabworthy keeps track of your collection, card by card.</p>
+  </hgroup>
+
+  {# A form, not a link: only pressing the button creates a demo account. #}
+  <form method="post" action="{% url 'start_demo' %}">
+    {% csrf_token %}
+    <button type="submit">Try the demo</button>
+  </form>
+  <div class="grid">
+    <a href="{% url 'signup' %}" role="button" class="secondary">Sign up</a>
+    <a href="{% url 'login' %}" role="button" class="outline">Log in</a>
+  </div>
+
+  <h2>What you can do now</h2>
+  <ul>
+    <li>Find a card by name, set or number, and record its variant, condition and quantity.</li>
+    <li>See TCGplayer market prices and the total value of your collection.</li>
+    <li>Search, sort and filter your cards on your phone or computer.</li>
+  </ul>
+
+  <article>
+    <strong>Coming soon: the centering check.</strong>
+    Photograph a card with your phone, check its centering, and decide whether
+    grading with PSA, Beckett or TAG is worth the fee.
+  </article>
+{% endblock %}

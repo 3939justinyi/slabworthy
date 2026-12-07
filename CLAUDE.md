@@ -37,6 +37,8 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/`: the only app; tests are in `cards/tests/`
 - `cards/queries.py`: every read of a user's collection
 - `cards/collection.py`: every change to a user's collection
+- `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
+  `python manage.py load_sample_collection`
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
 

@@ -12,12 +12,32 @@ from django.views.generic import CreateView
 
 from . import queries, tcgdex
 from .collection import add_to_collection, update_item
+from .demo import create_demo_account
 from .forms import AddCardForm, CollectionFilterForm, EditItemForm
 
 
 def healthz(request):
     """Railway calls this to see that a new deploy is up before using it."""
     return HttpResponse("ok", content_type="text/plain")
+
+
+def home(request):
+    """The landing page, or straight to the collection when logged in."""
+    if request.user.is_authenticated:
+        return redirect("my_collection")
+    return render(request, "cards/home.html")
+
+
+@require_POST  # a link, crawler or link preview only ever sends GET
+def start_demo(request):
+    if request.user.is_authenticated:
+        return redirect("my_collection")
+    user = create_demo_account()
+    if user is None:
+        messages.error(request, "The demo isn't ready yet. Please try again later.")
+        return redirect("home")
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect("my_collection")
 
 
 class SignUpView(CreateView):

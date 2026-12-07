@@ -8,13 +8,8 @@ from . import tcgdex
 from .models import Card, CollectionItem, PokemonType, PriceSnapshot
 
 
-@transaction.atomic
-def add_to_collection(user, card_data, variant, condition, quantity):
-    """Save everything for one added card, or nothing if any step fails.
-
-    card_data is the TCGdex record, fetched before this function is called so
-    that no transaction is held open while waiting on the network.
-    """
+def save_card(card_data):
+    """The Card for a TCGdex record, created with its types if it's new."""
     rarity = card_data.get("rarity") or ""
     card, is_new = Card.objects.get_or_create(
         tcgdex_id=card_data["id"],
@@ -31,7 +26,29 @@ def add_to_collection(user, card_data, variant, condition, quantity):
     if is_new:
         for name in card_data.get("types") or []:
             card.types.add(PokemonType.objects.get_or_create(name=name)[0])
+    return card
 
+
+def save_price(card, card_data, variant):
+    """Today's price snapshot for a variant, if TCGdex has a market price."""
+    price = tcgdex.market_price(card_data, variant)
+    if price is not None:
+        PriceSnapshot.objects.update_or_create(
+            card=card,
+            variant=variant,
+            date=timezone.localdate(),
+            defaults={"price_usd": price},
+        )
+
+
+@transaction.atomic
+def add_to_collection(user, card_data, variant, condition, quantity):
+    """Save everything for one added card, or nothing if any step fails.
+
+    card_data is the TCGdex record, fetched before this function is called so
+    that no transaction is held open while waiting on the network.
+    """
+    card = save_card(card_data)
     item, item_is_new = CollectionItem.objects.get_or_create(
         user=user,
         card=card,
@@ -45,15 +62,7 @@ def add_to_collection(user, card_data, variant, condition, quantity):
         CollectionItem.objects.filter(pk=item.pk).update(
             quantity=F("quantity") + quantity
         )
-
-    price = tcgdex.market_price(card_data, variant)
-    if price is not None:
-        PriceSnapshot.objects.update_or_create(
-            card=card,
-            variant=variant,
-            date=timezone.localdate(),
-            defaults={"price_usd": price},
-        )
+    save_price(card, card_data, variant)
     return card
 
 

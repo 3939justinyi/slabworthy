@@ -31,13 +31,13 @@
   <header class="container">
     <nav>
       <ul>
-        <li><a href="{% url 'my_collection' %}"><strong>Slabworthy</strong></a></li>
+        <li><a href="{% url 'home' %}"><strong>Slabworthy</strong></a></li>
       </ul>
       <ul>
         {% if user.is_authenticated %}
           <li><a href="{% url 'my_collection' %}">My Collection</a></li>
           <li><a href="{% url 'add_card_search' %}">Add Card</a></li>
-          <li class="nav-user">{{ user.get_username }}</li>
+          <li class="nav-user">{% if is_demo %}Demo{% else %}{{ user.get_username }}{% endif %}</li>
           <li>
             {# Django only allows logging out with a POST request. #}
             <form method="post" action="{% url 'logout' %}" style="margin: 0">
@@ -54,6 +54,12 @@
   </header>
 
   <main class="container">
+    {% if is_demo %}
+      <article>
+        You're using a demo account, and changes disappear after a day.
+        <a href="{% url 'signup' %}">Sign up</a> to keep your own collection.
+      </article>
+    {% endif %}
     {% for message in messages %}
       <p role="status"><mark>{{ message }}</mark></p>
     {% endfor %}

@@ -1,11 +1,11 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
-from django.views.generic import RedirectView
 
 from . import views
 
 urlpatterns = [
-    path("", RedirectView.as_view(pattern_name="my_collection")),
+    path("", views.home, name="home"),
+    path("demo/", views.start_demo, name="start_demo"),
     path("healthz/", views.healthz, name="healthz"),
     path("collection/", views.my_collection, name="my_collection"),
     path("collection/<int:pk>/edit/", views.edit_item, name="edit_item"),
