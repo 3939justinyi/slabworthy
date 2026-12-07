@@ -152,3 +152,48 @@ def test_query_count_does_not_grow_with_the_collection(
     # Session, user, items, total, types and "any cards?", however many rows.
     with django_assert_max_num_queries(8):
         client.get(URL)
+
+
+def test_each_price_shows_its_date(client, user):
+    add(user, "Pikachu", price="10.00")
+
+    page = client.get(URL).content.decode()
+
+    assert "as of Dec 7, 2026" in page
+
+
+def test_filtered_view_also_shows_the_value_of_cards_shown(client, user):
+    add(user, "Pikachu", price="10.00", quantity=2)
+    add(user, "Charizard", price="100.00")
+
+    unfiltered = client.get(URL, {"sort": "price_low"}).content.decode()
+    assert "Value of cards shown" not in unfiltered
+
+    page = client.get(URL, {"search": "pika"}).content.decode()
+    assert "$120.00" in page  # the whole collection
+    assert page.index("$120.00") < page.index("Value of cards shown")
+    assert "<strong>$20.00</strong>" in page
+
+
+def test_htmx_replaces_the_shown_value_out_of_band(client, user):
+    add(user, "Pikachu", price="10.00")
+    headers = {"HX-Request": "true"}
+
+    page = client.get(URL, {"search": "pika"}, headers=headers).content.decode()
+    assert 'id="shown-value" hx-swap-oob="true"' in page
+    assert "<strong>$10.00</strong>" in page
+
+    # Clearing the filter must still send the element, to empty the old value.
+    page = client.get(URL, headers=headers).content.decode()
+    assert 'id="shown-value" hx-swap-oob="true"' in page
+    assert "Value of cards shown" not in page
+
+
+def test_card_images_load_lazily(client, user):
+    item = add(user, "Pikachu")
+    item.card.image_url = "https://assets.tcgdex.net/en/base/base1/58"
+    item.card.save()
+
+    page = client.get(URL).content.decode()
+
+    assert 'width="245" height="337" loading="lazy"' in page

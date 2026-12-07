@@ -32,11 +32,14 @@ def user_items(user):
 
 
 def _with_price(items):
-    """Add .price: the newest snapshot for the row's card and variant, or None."""
+    """Add .price and .price_date from the newest snapshot, or None for both."""
     latest = PriceSnapshot.objects.filter(
         card=OuterRef("card"), variant=OuterRef("variant")
     ).order_by("-date")
-    return items.annotate(price=Subquery(latest.values("price_usd")[:1]))
+    return items.annotate(
+        price=Subquery(latest.values("price_usd")[:1]),
+        price_date=Subquery(latest.values("date")[:1]),
+    )
 
 
 def _position(field, values):
@@ -88,9 +91,12 @@ def collection_items(
     return items.order_by(_ordering(sort), "card__name", "pk")
 
 
-def collection_value(user):
-    """Total value of every priced copy, and how many copies have no price."""
-    totals = _with_price(user_items(user)).aggregate(
+def value_of(items):
+    """Total value of every priced copy in items, and the copies with no price.
+
+    items is a queryset from collection_items, filtered or not.
+    """
+    totals = items.aggregate(
         total=Sum(
             F("price") * F("quantity"),
             output_field=DecimalField(max_digits=14, decimal_places=2),
@@ -101,6 +107,11 @@ def collection_value(user):
         "total": totals["total"] or Decimal("0.00"),
         "unpriced": totals["unpriced"] or 0,
     }
+
+
+def collection_value(user):
+    """value_of the user's whole collection."""
+    return value_of(collection_items(user))
 
 
 def owned_types(user):

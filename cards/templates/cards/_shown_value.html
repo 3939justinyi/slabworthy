@@ -1,0 +1,9 @@
+{# Always present, even when empty, so HTMX has something to replace. #}
+<p id="shown-value"{% if swap_shown_value %} hx-swap-oob="true"{% endif %}>
+  {% if shown_value %}
+    Value of cards shown: <strong>${{ shown_value.total|floatformat:"2g" }}</strong>
+    {% if shown_value.unpriced %}
+      <br><small>{{ shown_value.unpriced }} shown card{{ shown_value.unpriced|pluralize }} with no price left out.</small>
+    {% endif %}
+  {% endif %}
+</p>

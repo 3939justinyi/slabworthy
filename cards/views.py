@@ -34,12 +34,17 @@ class SignUpView(CreateView):
 def my_collection(request):
     form = CollectionFilterForm(request.GET, types=queries.owned_types(request.user))
     filters = form.filters()
+    items = queries.collection_items(request.user, **filters)
+    is_filtered = any(name != "sort" for name in filters)
     context = {
         "form": form,
-        "items": queries.collection_items(request.user, **filters),
-        "is_filtered": any(name != "sort" for name in filters),
+        "items": items,
+        "is_filtered": is_filtered,
+        "shown_value": queries.value_of(items) if is_filtered else None,
     }
     if request.headers.get("HX-Request"):
+        # The fragment also replaces the "cards shown" value above the form.
+        context["swap_shown_value"] = True
         return render(request, "cards/_collection_results.html", context)
     context["value"] = queries.collection_value(request.user)
     context["has_cards"] = queries.user_items(request.user).exists()

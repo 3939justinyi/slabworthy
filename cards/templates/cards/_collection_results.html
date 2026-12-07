@@ -1,3 +1,6 @@
+{% if swap_shown_value %}
+  {% include "cards/_shown_value.html" %}
+{% endif %}
 {% if form.errors %}
   <p role="alert">Some filters weren't valid and were ignored.</p>
 {% endif %}
@@ -7,7 +10,7 @@
     {% for item in items %}
       <article>
         {% if item.card.image_url %}
-          <img src="{{ item.card.image_url }}/low.webp" alt="{{ item.card.name }}" loading="lazy">
+          <img src="{{ item.card.image_url }}/low.webp" alt="{{ item.card.name }}" width="245" height="337" loading="lazy">
         {% else %}
           <p><em>No image</em></p>
         {% endif %}
@@ -16,7 +19,12 @@
           {{ item.card.set_name }}<br>
           {{ item.get_variant_display }} · {{ item.get_condition_display }}<br>
           Quantity: {{ item.quantity }}<br>
-          {% if item.price is None %}No price{% else %}${{ item.price|floatformat:"2g" }} each{% endif %}
+          {% if item.price is None %}
+            No price
+          {% else %}
+            ${{ item.price|floatformat:"2g" }} each<br>
+            <small>as of {{ item.price_date|date:"M j, Y" }}</small>
+          {% endif %}
         </small><br>
         <a href="{% url 'edit_item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">Edit</a>
       </article>

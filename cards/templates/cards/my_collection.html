@@ -11,6 +11,7 @@
         <br><small>{{ value.unpriced }} card{{ value.unpriced|pluralize }} with no price left out.</small>
       {% endif %}
     </p>
+    {% include "cards/_shown_value.html" %}
 
     {# HTMX reloads only the results and puts the choices in the URL. #}
     <form method="get" action="{% url 'my_collection' %}"
