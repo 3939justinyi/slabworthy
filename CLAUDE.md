@@ -45,6 +45,10 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/centering.py`: measures border widths from the bytes of one photo.
   No models or Django. `python manage.py check_centering PHOTO...` saves
   annotated copies to `centering_debug/`, which git ignores
+- `evaluation/cards.csv`: the 40 physical cards for judging the centering check.
+  `python manage.py split_evaluation_cards` splits them once, with a fixed
+  seed, into 25 for building and 15 held back (`evaluation/split.csv`). Never
+  tune on the held-back 15
 
 ## Deployment (Railway)
 
