@@ -11,6 +11,7 @@ __pycache__/
 # Local data and build output
 db.sqlite3
 staticfiles/
+centering_debug/
 
 # Editors and OS
 .DS_Store

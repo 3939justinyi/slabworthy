@@ -18,7 +18,7 @@ This is a portfolio project and the owner needs to be able to explain every file
 - PostgreSQL in production, SQLite on the laptop
 - Django templates with Pico CSS and HTMX. No custom JavaScript
 - Docker for packaging, Railway for hosting, GitHub Actions for CI
-- Pillow and OpenCV come later
+- Pillow, OpenCV (headless) and numpy for the centering check
 
 ## Rules
 
@@ -29,7 +29,8 @@ This is a portfolio project and the owner needs to be able to explain every file
 - Never save uploaded files to disk.
 - **Ask before adding any package.** Approved so far: Django, gunicorn,
   WhiteNoise, psycopg (with its `binary` extra), dj-database-url, python-dotenv,
-  pytest, pytest-django, requests, django-axes.
+  pytest, pytest-django, requests, django-axes, Pillow, opencv-python-headless,
+  numpy.
 
 ## Layout
 
@@ -41,6 +42,9 @@ This is a portfolio project and the owner needs to be able to explain every file
   `python manage.py load_sample_collection`
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
+- `cards/centering.py`: measures border widths from the bytes of one photo.
+  No models or Django. `python manage.py check_centering PHOTO...` saves
+  annotated copies to `centering_debug/`, which git ignores
 
 ## Deployment (Railway)
 
