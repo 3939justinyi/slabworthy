@@ -10,3 +10,5 @@ db.sqlite3
 staticfiles
 .DS_Store
 .claude
+README.md
+docs
