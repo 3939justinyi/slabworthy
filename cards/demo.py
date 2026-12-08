@@ -13,11 +13,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from .collection import save_card, save_price
-from .models import CollectionItem
+from .models import CollectionItem, DemoStart
 
 SAMPLE_USERNAME = "sample:collection"
 DEMO_PREFIX = "demo:"
 DEMO_LIFETIME = timedelta(days=1)
+MAX_DEMO_ACCOUNTS = 100
+DEMOS_PER_IP = 5
+DEMO_LIMIT_WINDOW = timedelta(hours=1)
 
 # (TCGdex ID, variant, condition, quantity)
 SAMPLE_CARDS = [
@@ -85,17 +88,42 @@ def delete_expired_demo_accounts():
     ).delete()
 
 
+def delete_oldest_demo_accounts(keep):
+    """Delete all but the newest `keep` demo accounts."""
+    surplus = User.objects.filter(username__startswith=DEMO_PREFIX).order_by(
+        "-date_joined", "-pk"
+    )[keep:]
+    User.objects.filter(pk__in=[user.pk for user in surplus]).delete()
+
+
+class TooManyDemos(Exception):
+    """This address has had its share of demo accounts for now."""
+
+
 @transaction.atomic
-def create_demo_account():
+def create_demo_account(ip_address):
     """A new account holding a copy of the sample collection.
 
     Uses only the database, never TCGdex. Returns None if the sample collection
-    hasn't been loaded, rather than handing out an empty demo.
+    hasn't been loaded, rather than handing out an empty demo. Raises
+    TooManyDemos when the address is over its hourly limit.
     """
-    delete_expired_demo_accounts()
-    sample = CollectionItem.objects.filter(user__username=SAMPLE_USERNAME)
+    # Locking one row makes simultaneous requests take turns, so neither limit
+    # can be slipped past by sending many at once.
+    owner = User.objects.select_for_update().filter(username=SAMPLE_USERNAME).first()
+    sample = CollectionItem.objects.filter(user=owner) if owner else []
     if not sample:
         return None
+
+    DemoStart.objects.filter(
+        created_at__lt=timezone.now() - DEMO_LIMIT_WINDOW
+    ).delete()
+    if DemoStart.objects.filter(ip_address=ip_address).count() >= DEMOS_PER_IP:
+        raise TooManyDemos
+    DemoStart.objects.create(ip_address=ip_address)
+
+    delete_expired_demo_accounts()
+    delete_oldest_demo_accounts(keep=MAX_DEMO_ACCOUNTS - 1)  # room for this one
     # With no password given, create_user makes an unusable one.
     user = User.objects.create_user(username=DEMO_PREFIX + secrets.token_hex(8))
     CollectionItem.objects.bulk_create(

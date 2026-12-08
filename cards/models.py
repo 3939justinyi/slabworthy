@@ -132,3 +132,19 @@ class PriceSnapshot(models.Model):
             f"{self.card.name} ({self.get_variant_display()}) "
             f"${self.price_usd} on {self.date}"
         )
+
+
+class DemoStart(models.Model):
+    """One demo account made from one address, kept only for the hourly limit.
+
+    It is separate from the account, which may be deleted well within the hour.
+    """
+
+    ip_address = models.GenericIPAddressField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["ip_address", "created_at"])]
+
+    def __str__(self):
+        return f"{self.ip_address} at {self.created_at:%Y-%m-%d %H:%M}"

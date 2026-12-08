@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from cards import demo
 from cards.management.commands import load_sample_collection
-from cards.models import Card, CollectionItem, PriceSnapshot
+from cards.models import Card, CollectionItem, DemoStart, PriceSnapshot
 
 from .test_queries import add
 
@@ -241,3 +241,71 @@ def test_sample_list_is_about_25_distinct_cards():
 
     assert len(keys) == len(set(keys)) == len({card for card, _, _ in keys}) == 25
     assert {condition for _, _, condition in keys} == set(CollectionItem.Condition.values)
+
+
+# Limits
+
+
+def press_demo(ip):
+    """One new visitor at this address pressing the button."""
+    client = Client()
+    response = client.post(
+        reverse("start_demo"), REMOTE_ADDR="10.0.0.1", headers={"x-real-ip": ip}
+    )
+    return client, response
+
+
+def demo_accounts():
+    return User.objects.filter(username__startswith="demo:")
+
+
+def test_each_address_gets_five_demos_an_hour(sample):
+    for _ in range(5):
+        assert press_demo("203.0.113.5")[1].url == reverse("my_collection")
+
+    client, response = press_demo("203.0.113.5")
+
+    assert response.url == reverse("home")
+    assert "_auth_user_id" not in client.session
+    assert "several demos in the last hour" in client.get("/").content.decode()
+    assert demo_accounts().count() == 5
+    # The proxy's address is the same for everyone, so it mustn't be what counts.
+    assert press_demo("198.51.100.7")[1].url == reverse("my_collection")
+
+
+def test_hourly_limit_lifts_and_old_addresses_are_forgotten(sample):
+    for _ in range(5):
+        press_demo("203.0.113.5")
+    DemoStart.objects.update(created_at=timezone.now() - timedelta(minutes=61))
+
+    assert press_demo("203.0.113.5")[1].url == reverse("my_collection")
+    assert DemoStart.objects.count() == 1
+
+
+def test_deleting_accounts_does_not_reset_the_hourly_limit(sample):
+    for _ in range(5):
+        press_demo("203.0.113.5")
+    demo_accounts().delete()
+
+    assert press_demo("203.0.113.5")[1].url == reverse("home")
+
+
+def test_the_oldest_demo_makes_way_past_the_cap(sample, monkeypatch):
+    assert demo.MAX_DEMO_ACCOUNTS == 100
+    monkeypatch.setattr(demo, "MAX_DEMO_ACCOUNTS", 3)
+    regular = User.objects.create_user(username="ash")
+    made = []
+    for n in range(3):
+        client, _ = press_demo(f"203.0.113.{n}")
+        made.append(int(client.session["_auth_user_id"]))
+    # Give them clearly different ages, the first being the oldest.
+    for age, pk in zip((30, 20, 10), made):
+        User.objects.filter(pk=pk).update(
+            date_joined=timezone.now() - timedelta(minutes=age)
+        )
+
+    client, _ = press_demo("203.0.113.9")
+
+    newest = int(client.session["_auth_user_id"])
+    assert set(demo_accounts().values_list("pk", flat=True)) == {*made[1:], newest}
+    assert User.objects.filter(pk__in=[regular.pk, sample.pk]).count() == 2

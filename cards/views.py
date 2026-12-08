@@ -12,8 +12,9 @@ from django.views.generic import CreateView
 
 from . import queries, tcgdex
 from .collection import add_to_collection, update_item
-from .demo import create_demo_account
+from .demo import TooManyDemos, create_demo_account
 from .forms import AddCardForm, CollectionFilterForm, EditItemForm
+from .security import client_ip
 
 
 def healthz(request):
@@ -32,7 +33,15 @@ def home(request):
 def start_demo(request):
     if request.user.is_authenticated:
         return redirect("my_collection")
-    user = create_demo_account()
+    try:
+        user = create_demo_account(client_ip(request))
+    except TooManyDemos:
+        messages.error(
+            request,
+            "You've started several demos in the last hour. "
+            "Try again later, or sign up.",
+        )
+        return redirect("home")
     if user is None:
         messages.error(request, "The demo isn't ready yet. Please try again later.")
         return redirect("home")

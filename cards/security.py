@@ -1,5 +1,5 @@
 def client_ip(request):
-    """The visitor's address, for login attempt limiting.
+    """The visitor's address, for the login and demo account limits.
 
     On Railway every request reaches the app from the proxy, so REMOTE_ADDR is
     the proxy's address. Railway's edge puts the visitor's in X-Real-IP,
