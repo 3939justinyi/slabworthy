@@ -8,6 +8,9 @@ WORKDIR /app
 # Installed before the code is copied so this layer is cached between builds.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# OpenCV loads system libraries only when imported. If the slim image lacks
+# one, fail the build here rather than on the live site.
+RUN python -c "import cv2, numpy, PIL.Image; print('OpenCV', cv2.__version__)"
 
 COPY . .
 
