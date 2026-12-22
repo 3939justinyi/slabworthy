@@ -114,6 +114,7 @@ class CenteringCheck(models.Model):
     """
 
     SIDES = ("front", "back")
+    LABEL_LENGTH = 40
 
     item = models.ForeignKey(
         CollectionItem, on_delete=models.CASCADE, related_name="centering_checks"
@@ -121,6 +122,8 @@ class CenteringCheck(models.Model):
     checked_at = models.DateTimeField("date checked", auto_now_add=True)
     # One per opening of the check page, so its front and back share a row.
     visit = models.UUIDField()
+    # Which copy this was, when an entry holds several.
+    label = models.CharField(max_length=LABEL_LENGTH, blank=True)
 
     front_left = _result_field("front left (mm)")
     front_right = _result_field("front right (mm)")

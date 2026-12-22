@@ -8,11 +8,12 @@
   <p><small>{{ items|length }} {{ items|length|pluralize:"entry,entries" }}{% if is_filtered %} matching{% endif %}</small></p>
   <div class="card-grid">
     {% for item in items %}
+      <a class="card-link" href="{% url 'item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">
       <article>
         {% if item.card.image_url %}
           <img src="{{ item.card.image_url }}/low.webp" alt="{{ item.card.name }}" width="245" height="337" loading="lazy">
         {% else %}
-          <p><em>No image</em></p>
+          <div><em>No image</em></div>
         {% endif %}
         <strong>{{ item.card.name }}</strong><br>
         <small>
@@ -25,10 +26,9 @@
             ${{ item.price|floatformat:"2g" }} each<br>
             <small>as of {{ item.price_date|date:"M j, Y" }}</small>
           {% endif %}
-        </small><br>
-        <a href="{% url 'edit_item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">Edit</a><br>
-        <a href="{% url 'centering' item.pk %}" role="button" class="outline centering-button">Check centering</a>
+        </small>
       </article>
+      </a>
     {% endfor %}
   </div>
 {% else %}

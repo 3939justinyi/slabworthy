@@ -1,5 +1,6 @@
 import pytest
 from django.urls import reverse
+from django.utils.http import urlencode
 
 from cards.models import CollectionItem
 
@@ -15,9 +16,13 @@ def user(client, django_user_model):
     return user
 
 
+def item_url(item, next_url):
+    return f"{reverse('item', args=[item.pk])}?{urlencode({'next': next_url})}"
+
+
 def edit(client, item, **changes):
     data = {"quantity": item.quantity, "condition": item.condition, "notes": item.notes}
-    return client.post(reverse("edit_item", args=[item.pk]), data | changes)
+    return client.post(reverse("item", args=[item.pk]), data | changes)
 
 
 def test_page_shows_prices_and_total(client, user):
@@ -69,7 +74,7 @@ def test_edit_quantity_and_notes(client, user):
 
     response = edit(client, item, quantity=4, notes="From a friend")
 
-    assert response.url == URL
+    assert response.url == item_url(item, URL)
     item.refresh_from_db()
     assert (item.quantity, item.notes) == (4, "From a friend")
 
@@ -121,7 +126,7 @@ def test_another_users_item_cannot_be_seen_edited_or_removed(
     other = django_user_model.objects.create_user(username="gary")
     item = add(other, "Blastoise", price="5.00")
 
-    assert client.get(reverse("edit_item", args=[item.pk])).status_code == 404
+    assert client.get(reverse("item", args=[item.pk])).status_code == 404
     assert edit(client, item, quantity=9).status_code == 404
     assert client.post(reverse("remove_item", args=[item.pk])).status_code == 404
     item.refresh_from_db()
@@ -140,7 +145,15 @@ def test_returns_to_the_filtered_view_but_never_off_site(
 ):
     item = add(user, "Pikachu")
 
-    assert edit(client, item, next=next_url).url == expected
+    assert edit(client, item, next=next_url).url == item_url(item, expected)
+
+    # The card page links back there, and removing the card lands there.
+    page = client.get(reverse("item", args=[item.pk]), {"next": next_url})
+    assert page.context["next"] == expected
+    removed = client.post(
+        reverse("remove_item", args=[item.pk]), {"next": next_url}
+    )
+    assert removed.url == expected
 
 
 def test_query_count_does_not_grow_with_the_collection(

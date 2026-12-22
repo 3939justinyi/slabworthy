@@ -3,6 +3,7 @@
 import base64
 import io
 import os
+import re
 import sys
 import tempfile
 import uuid
@@ -76,13 +77,6 @@ def assert_refused(response, reason):
     assert not CenteringCheck.objects.exists()
 
 
-def test_each_card_in_the_collection_has_a_button(client, item):
-    page = client.get(reverse("my_collection")).content.decode()
-
-    assert reverse("centering", args=[item.pk]) in page
-    assert "Check centering" in page
-
-
 def test_page_shows_the_rules_and_an_input_for_each_side(client, item):
     page = client.get(reverse("centering", args=[item.pk])).content.decode()
 
@@ -90,11 +84,10 @@ def test_page_shows_the_rules_and_an_input_for_each_side(client, item):
         assert rule in page
     for side in ("front", "back"):
         assert reverse("centering_side", args=[item.pk, side]) in page
-        assert f'hx-indicator="#loading-{side}"' in page
-        assert f'id="loading-{side}" class="htmx-indicator"' in page
+        assert f"Uploading and checking the {side}" in page
     # Asking for JPEG is what makes an iPhone convert HEIC. No "capture", which
     # would take away the choice of the photo library.
-    assert page.count('type="file" name="photo" accept="image/jpeg"') == 2
+    assert len(re.findall(r'type="file" name="photo"[^>]*accept="image/jpeg"', page)) == 2
     assert "capture" not in page
     assert page.count('hx-encoding="multipart/form-data"') == 2
     assert not CenteringCheck.objects.exists()
@@ -435,8 +428,22 @@ def test_merging_two_rows_keeps_their_checks(client, user, front):
     upload(client, played, "front", front, uuid.uuid4())
 
     client.post(
-        reverse("edit_item", args=[played.pk]),
+        reverse("item", args=[played.pk]),
         {"quantity": 1, "condition": "NM", "notes": ""},
     )
 
     assert CenteringCheck.objects.get().item == near_mint
+
+
+def test_a_response_replaces_the_side_with_an_empty_input(client, item, front):
+    """The dropped connection error relies on this: a photo still chosen after
+    the upload has stopped means it failed."""
+    for photo in (front, blank()):
+        page = upload(client, item, "front", photo, uuid.uuid4()).content.decode()
+
+        assert '<section id="side-front">' in page
+        assert 'hx-target="#side-front"' in page
+        assert 'hx-swap="outerHTML"' in page
+        assert re.search(r'type="file" name="photo"[^>]* required>', page)
+        assert "The upload didn't finish" in page
+        assert 'type="submit">Try again' in page

@@ -114,3 +114,8 @@ def save_centering(item, visit, side, found):
         visit=visit,
         defaults={f"{side}_{name}": getattr(found, name) for name in names},
     )
+
+
+def save_label(check, label):
+    check.label = label
+    check.save(update_fields=["label"])

@@ -8,18 +8,21 @@ from django.contrib.auth.forms import UserCreationForm
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.html import format_html
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 from django.views.generic import CreateView
 
 from . import photo_check, photo_rules, queries, tcgdex
-from .collection import add_to_collection, save_centering, update_item
+from .collection import add_to_collection, save_centering, save_label, update_item
 from .demo import TooManyDemos, create_demo_account
 from .forms import (
     AddCardForm,
     CollectionFilterForm,
     EditItemForm,
+    LabelForm,
     PhotoForm,
     too_large_message,
 )
@@ -110,10 +113,18 @@ def _return_url(request):
     return reverse("my_collection")
 
 
+def _item_url(pk, next_url):
+    """A card's page, remembering which collection view to go back to."""
+    return f"{reverse('item', args=[pk])}?{urlencode({'next': next_url})}"
+
+
 @login_required
-def edit_item(request, pk):
+# Swiping back from the check page must show the check just saved.
+@never_cache
+def item_page(request, pk):
+    """One card: its details, past centering checks, and editing."""
     # Another user's row is simply not found.
-    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    item = get_object_or_404(queries.collection_items(request.user), pk=pk)
     form = EditItemForm(
         request.POST or None,
         initial={
@@ -130,12 +141,17 @@ def edit_item(request, pk):
                 f"Merged with your other {kept.get_condition_display()} copies of "
                 f"{kept.card.name}. You now have {kept.quantity}.",
             )
-        return redirect(_return_url(request))
-    return render(
-        request,
-        "cards/edit_item.html",
-        {"item": item, "form": form, "next": _return_url(request)},
-    )
+        else:
+            messages.success(request, "Saved.")
+        return redirect(_item_url(kept.pk, _return_url(request)))
+    context = {
+        "item": item,
+        "form": form,
+        "history": queries.centering_history(item),
+        "label_length": CenteringCheck.LABEL_LENGTH,
+        "next": _return_url(request),
+    }
+    return render(request, "cards/item.html", context)
 
 
 @login_required
@@ -156,6 +172,8 @@ def centering_page(request, pk):
         "rules": photo_rules.PHOTO_RULES,
         "sides": CenteringCheck.SIDES,
         "visit": uuid.uuid4(),
+        "label_length": CenteringCheck.LABEL_LENGTH,
+        "next": _return_url(request),
     }
     return render(request, "cards/centering.html", context)
 
@@ -163,16 +181,15 @@ def centering_page(request, pk):
 @login_required
 @require_POST
 def centering_side(request, pk, side):
-    """Check one side's photo and return the fragment HTMX shows under it.
+    """Check one side's photo and return that side's part of the page again.
 
     A refusal is still a 200, because HTMX doesn't display error responses.
     """
     item = get_object_or_404(queries.user_items(request.user), pk=pk)
     if side not in CenteringCheck.SIDES:
         raise Http404("A card has a front and a back.")
-    try:
-        visit = uuid.UUID(request.POST.get("visit", ""))
-    except ValueError:
+    visit = _visit(request)
+    if visit is None:
         return HttpResponseBadRequest("Reload the page and try again.")
 
     result = photo_check.Result()
@@ -190,8 +207,54 @@ def centering_side(request, pk, side):
 
     # What's saved for this side, which a refused retake leaves alone.
     saved = queries.saved_centering(queries.centering_check(item, visit), side)
-    context = {"side": side, "result": result, "saved": saved}
-    return render(request, "cards/_centering_result.html", context)
+    context = {
+        "item": item,
+        "side": side,
+        "visit": visit,
+        "result": result,
+        "saved": saved,
+    }
+    response = render(request, "cards/_centering_side.html", context)
+    if result.found:
+        # The label field listens for this and saves itself again, in case it
+        # was typed before there was a check to put it on.
+        response["HX-Trigger"] = "check-saved"
+    return response
+
+
+def _visit(request):
+    """Which opening of the check page this is, or None if it isn't one."""
+    try:
+        return uuid.UUID(request.POST.get("visit", ""))
+    except ValueError:
+        return None
+
+
+@login_required
+@require_POST
+def centering_label(request, pk):
+    """Save a check's label and return a few words to show beside the field."""
+    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    visit = _visit(request)
+    if visit is None:
+        return HttpResponseBadRequest("Reload the page and try again.")
+    form = LabelForm(request.POST)
+    if not form.is_valid():
+        return _status(f"Use {CenteringCheck.LABEL_LENGTH} characters or fewer.")
+    label = form.cleaned_data["label"]
+    check = queries.centering_check(item, visit)
+    if check is None:
+        message = "Saved with your first measured photo." if label else ""
+    else:
+        removed = check.label and not label
+        save_label(check, label)
+        message = "Label saved." if label else "Label removed." if removed else ""
+    return _status(message)
+
+
+def _status(message):
+    """A new element each time, which restarts the fade in base.html."""
+    return HttpResponse(format_html("<span>{}</span>", message) if message else "")
 
 
 @login_required

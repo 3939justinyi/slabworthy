@@ -1,0 +1,17 @@
+{# The label of one check, saved as it's typed. Needs item, visit and label. #}
+{# It isn't a <form>, so the keyboard's return key can't reload the page. #}
+<div class="label-field">
+  {% csrf_token %}
+  <input type="hidden" name="visit" value="{{ visit }}">
+  <label>Label (optional): which copy is this?
+    <input type="text" name="label" value="{{ label }}" maxlength="{{ label_length }}"
+           placeholder="e.g. the one in the blue sleeve" autocomplete="off"
+           enterkeyhint="done"
+           hx-post="{% url 'centering_label' item.pk %}"
+           hx-include="closest .label-field"
+           hx-trigger="input changed delay:500ms, check-saved from:body"
+           hx-sync="this:replace"
+           hx-target="next .label-status">
+  </label>
+  <small class="label-status" role="status"></small>
+</div>

@@ -139,3 +139,19 @@ def saved_centering(check, side):
     if check is None or getattr(check, f"{side}_left") is None:
         return None
     return Centering(**{edge: getattr(check, f"{side}_{edge}") for edge in EDGES})
+
+
+def centering_history(item):
+    """The item's saved checks, newest first, each with both sides worked out.
+
+    item must come from user_items.
+    """
+    return [
+        {
+            "check": check,
+            "sides": [
+                (side, saved_centering(check, side)) for side in CenteringCheck.SIDES
+            ],
+        }
+        for check in item.centering_checks.order_by("-checked_at", "-pk")
+    ]

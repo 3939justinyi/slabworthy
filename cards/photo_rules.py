@@ -4,6 +4,7 @@
 PHOTO_RULES = (
     "Lay the card on plain white paper.",
     "Shoot from straight above.",
+    "Keep the card upright in the photo, with its top at the top.",
     "Use soft, even light.",
     "Avoid glare and shadows.",
 )

@@ -8,9 +8,14 @@ urlpatterns = [
     path("demo/", views.start_demo, name="start_demo"),
     path("healthz/", views.healthz, name="healthz"),
     path("collection/", views.my_collection, name="my_collection"),
-    path("collection/<int:pk>/edit/", views.edit_item, name="edit_item"),
+    path("collection/<int:pk>/", views.item_page, name="item"),
     path("collection/<int:pk>/remove/", views.remove_item, name="remove_item"),
     path("collection/<int:pk>/centering/", views.centering_page, name="centering"),
+    path(
+        "collection/<int:pk>/centering-label/",
+        views.centering_label,
+        name="centering_label",
+    ),
     path(
         "collection/<int:pk>/centering/<str:side>/",
         views.centering_side,

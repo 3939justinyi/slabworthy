@@ -4,7 +4,7 @@ from django import forms
 from PIL import Image
 
 from . import photo_rules
-from .models import CollectionItem, Variant
+from .models import CenteringCheck, CollectionItem, Variant
 from .queries import SORT_CHOICES
 
 
@@ -105,3 +105,9 @@ class PhotoForm(forms.Form):
                 "That picture is too long and narrow to be a photo of a card."
             )
         return data
+
+
+class LabelForm(forms.Form):
+    """The optional name of the copy a check was made on."""
+
+    label = forms.CharField(max_length=CenteringCheck.LABEL_LENGTH, required=False)

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.card.name }}{% endblock %}
+
+{% block content %}
+  <p><a href="{{ next }}">← My Collection</a></p>
+  <h1>{{ item.card.name }}</h1>
+  {% if item.card.image_url %}
+    <img src="{{ item.card.image_url }}/high.webp" alt="{{ item.card.name }}" width="300" height="413">
+  {% else %}
+    <p><em>No image</em></p>
+  {% endif %}
+  <p>
+    {{ item.card.set_name }} · #{{ item.card.number }}{% if item.card.rarity %} · {{ item.card.rarity }}{% endif %}<br>
+    {{ item.get_variant_display }} · {{ item.get_condition_display }}<br>
+    Quantity: {{ item.quantity }}<br>
+    {% if item.price is None %}
+      No price<br>
+    {% else %}
+      ${{ item.price|floatformat:"2g" }} each <small>as of {{ item.price_date|date:"M j, Y" }}</small><br>
+    {% endif %}
+    Added {{ item.added_at|date:"M j, Y" }}
+  </p>
+  {% if item.notes %}<p>{{ item.notes|linebreaksbr }}</p>{% endif %}
+
+  <p><a href="{% url 'centering' item.pk %}?next={{ next|urlencode:'' }}" role="button">Check centering</a></p>
+
+  <details {% if form.errors %}open{% endif %}>
+    <summary>Edit quantity, condition and notes</summary>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {{ form }}
+      <button type="submit">Save changes</button>
+    </form>
+  </details>
+
+  {# Opening this first stops a stray tap from deleting anything. #}
+  <details>
+    <summary>Remove from collection</summary>
+    <form method="post" action="{% url 'remove_item' item.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="contrast">Yes, remove it</button>
+    </form>
+  </details>
+
+  <h2>Past centering checks</h2>
+  {% for entry in history %}
+    <article>
+      <p><strong>{{ entry.check.checked_at|date:"M j, Y" }}</strong></p>
+      {% for side, found in entry.sides %}
+        <p>
+          {{ side|capfirst }}:
+          {% if found %}
+            <br>Left to right <strong>{{ found.left_to_right }}</strong>
+            <br>Top to bottom <strong>{{ found.top_to_bottom }}</strong>
+          {% else %}
+            not measured
+          {% endif %}
+        </p>
+      {% endfor %}
+      {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
+    </article>
+  {% empty %}
+    <p>None yet.</p>
+  {% endfor %}
+{% endblock %}

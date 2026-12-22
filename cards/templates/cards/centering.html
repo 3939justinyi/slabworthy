@@ -3,6 +3,7 @@
 {% block title %}Check centering: {{ item.card.name }}{% endblock %}
 
 {% block content %}
+  <p><a href="{% url 'item' item.pk %}?next={{ next|urlencode:'' }}">← Back to {{ item.card.name }}</a></p>
   <h1>Check centering</h1>
   <p>{{ item.card.name }} · {{ item.card.set_name }} · #{{ item.card.number }} · {{ item.get_variant_display }}</p>
 
@@ -13,28 +14,9 @@
     </ul>
   </article>
 
-  {% for side in sides %}
-    <section>
-      <h2>{{ side|capfirst }}</h2>
-      {# Each side uploads by itself as soon as a photo is chosen, so one can #}
-      {# be retaken without touching the other. On an iPhone this one input #}
-      {# offers both the camera and the photo library. #}
-      <form hx-post="{% url 'centering_side' item.pk side %}"
-            hx-encoding="multipart/form-data"
-            hx-trigger="change"
-            hx-target="#result-{{ side }}"
-            hx-indicator="#loading-{{ side }}"
-            hx-disabled-elt="find input[type=file]">
-        {% csrf_token %}
-        <input type="hidden" name="visit" value="{{ visit }}">
-        <label>Take or choose the {{ side }} photo
-          <input type="file" name="photo" accept="image/jpeg">
-        </label>
-      </form>
-      <p id="loading-{{ side }}" class="htmx-indicator" aria-busy="true">Uploading and checking the {{ side }}…</p>
-      <div id="result-{{ side }}" aria-live="polite"></div>
-    </section>
-  {% endfor %}
+  {% include "cards/_label_field.html" with label="" %}
 
-  <p><a href="{% url 'my_collection' %}">Back to My Collection</a></p>
+  {% for side in sides %}
+    {% include "cards/_centering_side.html" %}
+  {% endfor %}
 {% endblock %}
