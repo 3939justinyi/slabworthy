@@ -61,3 +61,33 @@ ratios by 0.3 points on average and 0.6 at most.
 - The true ratios are unknown: no card was measured with a ruler or calipers.
 - The limits in `cards/centering.py` were chosen while looking at these eight
   photos and synthetic cards, so this is not an independent test.
+
+## 2026-12-22: thinner borders, and white paper
+
+**Range fix.** The border search used to start at 1.5 mm, so anything past about
+75/25 was refused, and some synthetic 80/20 cards got a wrong ratio. It now
+starts at 0.5 mm. Synthetic fronts and backs at 80/20 and 90/10 are measured
+within 1 point. No real card that far off center has been tried. The eight
+photos above gave the same results, to within 0.1 point.
+
+**White paper.** Solgaleo (holo) again, front and back, on plain white paper.
+
+| Photo | Outline | L/R | T/B |
+|---|---|---|---|
+| 3015 Solgaleo front, white | found | refused | refused |
+| 3016 Solgaleo back, white | found | 52.2 | 52.2 |
+| 3008 Solgaleo back, blue | hand | 52.1 | 52.5 |
+
+- **Outline:** found on both photos, within a pixel or two of the real edges.
+  Both had needed a hand-placed outline on blue paper. The outline code is the
+  same, so white paper made the difference, but this is only one card.
+- **Back:** within 0.3 points of the blue photo, and the wider border is on the
+  same side of the card in both. The white photo was taken sideways, with the
+  card about half the size, and came out upside down, so left and right (and top
+  and bottom) are swapped in its widths.
+- **Front:** still can't be measured. The message names only the left border, but
+  all four sides fail. The silver border and silver frame are nearly the same
+  colour, glare crosses the left and bottom borders, and the photo is darker than
+  the one on blue. The right edge is about a third as strong as on blue. The left
+  and top edges can be seen by eye, but don't stand out enough from the foil
+  for the check to trust them.
