@@ -243,6 +243,37 @@ def test_foil_front_is_measured_right_and_rarely_refused():
     assert refused <= 2, "of 8"
 
 
+def draw_yellow_front(borders_mm, seed=0):
+    return draw_card(YELLOW, FRAME_GREEN, borders_mm, seed=seed)
+
+
+# Left and right total 6 mm on the fronts and 7 mm on the back, as on real cards.
+FAR_OFF_CENTER = [
+    pytest.param(draw_yellow_front, (1.2, 4.8, 3.1, 2.9), id="yellow-80"),
+    pytest.param(draw_yellow_front, (5.4, 0.6, 3.1, 2.9), id="yellow-90"),
+    pytest.param(draw_foil_front, (1.2, 4.8, 2.8, 2.6), id="foil-80"),
+    pytest.param(draw_foil_front, (5.4, 0.6, 2.8, 2.6), id="foil-90"),
+    pytest.param(draw_weak_back, (1.4, 5.6, 3.6, 3.4), id="back-80"),
+    pytest.param(draw_weak_back, (6.3, 0.7, 3.6, 3.4), id="back-90"),
+    pytest.param(draw_weak_back, (3.6, 3.4, 0.7, 6.3), id="back-90-top"),
+]
+
+
+@pytest.mark.parametrize("draw, borders_mm", FAR_OFF_CENTER)
+def test_measures_cards_far_off_center(draw, borders_mm):
+    centering = measure_on_white(draw(borders_mm, seed=0), seed=0)
+
+    assert_ratios(centering, borders_mm)
+
+
+@pytest.mark.parametrize("draw", [draw_yellow_front, draw_foil_front])
+def test_says_a_card_with_no_visible_border_on_one_side_is_off_center(draw):
+    card = draw((0.1, 5.4, 2.8, 2.6), seed=0)
+
+    with pytest.raises(CannotMeasure, match="far off center: the right border"):
+        measure_on_white(card, seed=0)
+
+
 @pytest.mark.parametrize("glitter", [50, 100, 150, 200, 250])
 def test_glittering_foil_is_measured_right_or_refused(glitter):
     # Glitter can drown the border's edge but not the picture's edge inside it,

@@ -41,19 +41,21 @@ PROPORTION_TOLERANCE = 0.15  # how far width/height may be from 63/88
 
 # Finding the borders. Left and right (or top and bottom) add up to about 5 to
 # 7 mm on real cards, so this range covers a border from dead centre out to
-# 70/30 on the narrowest and 85/15 on the widest. It is the same for every
-# photo; never adjust it to suit one.
-BORDER_RANGE_MM = (1.5, 6.0)
-CARD_EDGE_MM = 0.8  # the card's own edge can still show up to this depth
+# 90/10. It is the same for every photo; never adjust it to suit one.
+BORDER_RANGE_MM = (0.5, 6.5)
 SEGMENTS = 20  # pieces each side is cut into, which must agree on the depth
-STEP_WINDOW_MM = 0.33  # how much is averaged on each side of a colour step
+STEP_WINDOW_MM = 0.25  # how much is averaged on each side of a colour step
 DEPTH_TOLERANCE_MM = 0.17  # how far the pieces' steps may wander from each other
 AGREEMENT = 75  # percent of the pieces that must show the step
 MIN_STEP = 3.0  # colour difference (CIE delta E); about the least an eye notices
-STAND_OUT = 4.0  # times stronger than the side's typical step
-# ... and this many times stronger than anything in the border outside it. Real
-# edges scored 10 or more; false ones on synthetic glittering foil 6.3 or less.
-QUIET_BORDER = 8.0
+STAND_OUT = 6.0  # times stronger than the side's typical colour variation
+QUIET_BORDER = 8.0  # times stronger than any step in the border outside it
+
+# What two opposite borders can add up to. Real pairs measured 5.0 to 7.2, so a
+# pair outside this range has a wrong border in it. A thin border is only
+# believed if the one opposite is wide enough to make up the difference.
+PAIR_RANGE_MM = (4.5, 7.5)
+WIDE_BORDER_MM = 4.5  # at least 60/40 even on the widest pair
 
 
 class CannotMeasure(Exception):
@@ -211,17 +213,36 @@ def find_borders(flat):
         "top": lab.transpose(1, 0, 2),
         "bottom": lab.transpose(1, 0, 2)[:, ::-1],
     }
-    widths = {name: _border_width(name, strip) for name, strip in sides.items()}
+    widths = {name: _border_width(strip) for name, strip in sides.items()}
+    _check_pair("left", "right", widths)
+    _check_pair("top", "bottom", widths)
     return Centering(**widths)
 
 
-def _border_width(name, strip):
+def _check_pair(a, b, widths):
+    """Refuse a pair with a border missing, or that can't be two real borders."""
+    known = {name: widths[name] or 0 for name in (a, b)}
+    thin, wide = sorted(known, key=known.get)
+    total = known[thin] + known[wide]
+    if known[thin] and PAIR_RANGE_MM[0] <= total <= PAIR_RANGE_MM[1]:
+        return
+    if known[wide] >= WIDE_BORDER_MM:
+        raise CannotMeasure(
+            f"This card looks far off center: the {wide} border is about "
+            f"{known[wide]:.1f} mm and the {thin} one is too thin to measure."
+        )
+    raise CannotMeasure(f"Couldn't find the {thin} border.")
+
+
+def _border_width(strip):
     """Depth in mm of the outermost colour step that runs along the whole side.
 
     The border's inner edge is a straight line, so every piece of the side
     changes colour at nearly the same depth. Glare, print and artwork don't.
     Comparing colours only across the step means it doesn't matter if the
     border's colour drifts along the side, as foil does.
+
+    Returns None if no step stands out.
     """
     rows = len(strip)
     window = _px(STEP_WINDOW_MM)
@@ -239,27 +260,30 @@ def _border_width(name, strip):
         after = pieces[:, d : d + window].mean(axis=1)
         steps[:, d] = np.linalg.norm(after - before, axis=1)
 
-    # The step that most pieces reach at each depth, give or take the tolerance.
-    nearby = cv2.dilate(steps, np.ones((1, 2 * tolerance + 1), np.uint8))
-    shared = np.percentile(nearby, 100 - AGREEMENT, axis=0)
-    typical = np.median(shared[nearest : deepest + 1])
-    limit = max(MIN_STEP, STAND_OUT * typical)
-    not_found = CannotMeasure(f"Couldn't find the {name} border.")
-    found = np.flatnonzero(shared[nearest : deepest + 1] >= limit)
-    if not len(found):
-        raise not_found
+    # Keep only the peaks. The card's own edge shows as a slope that fades with
+    # depth, so without this it would hide or pass for a thin border.
+    around = cv2.dilate(steps, np.ones((1, 3), np.uint8))
+    peaks = np.where(steps == around, steps, 0)
+    peaks[:, window] = 0  # the first depth has nothing outside it to compare with
 
-    # A step starts to show a little before its centre, so look just past the
-    # outermost depth found for the centre itself.
-    start = nearest + found[0]
-    reach = slice(start, start + 2 * window + tolerance)
-    centre = start + int(np.argmax(np.median(steps[:, reach], axis=0)))
+    # The peak that most pieces reach at each depth, give or take the tolerance.
+    nearby = cv2.dilate(peaks, np.ones((1, 2 * tolerance + 1), np.uint8))
+    shared = np.percentile(nearby, 100 - AGREEMENT, axis=0)[: deepest + 1]
+    typical = np.median(np.percentile(steps, 100 - AGREEMENT, axis=0)[nearest:])
+    limit = max(MIN_STEP, STAND_OUT * typical)
+    found = nearest + np.flatnonzero(shared[nearest:] >= limit)
+    if not len(found):
+        return None
+
+    # The tolerance makes one step show at several depths; take the middle one.
+    run = found[found <= found[0] + 2 * tolerance]
+    centre = int(np.median(run))
 
     # If the foil outside this step is nearly as uneven, this may be glare, or
     # the picture's edge with the real border edge lost in the glare before it.
-    outside = shared[_px(CARD_EDGE_MM) : centre - 2 * window]
+    outside = shared[nearest : centre - 2 * tolerance - 1]
     if len(outside) and shared[centre] < QUIET_BORDER * outside.max():
-        raise not_found
+        return None
     return np.median([_peak(piece, centre, tolerance) for piece in steps]) / PX_PER_MM
 
 
