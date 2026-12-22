@@ -1,8 +1,11 @@
+import uuid
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -10,10 +13,17 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 from django.views.generic import CreateView
 
-from . import queries, tcgdex
-from .collection import add_to_collection, update_item
+from . import photo_check, photo_rules, queries, tcgdex
+from .collection import add_to_collection, save_centering, update_item
 from .demo import TooManyDemos, create_demo_account
-from .forms import AddCardForm, CollectionFilterForm, EditItemForm
+from .forms import (
+    AddCardForm,
+    CollectionFilterForm,
+    EditItemForm,
+    PhotoForm,
+    too_large_message,
+)
+from .models import CenteringCheck
 from .security import client_ip
 
 
@@ -136,6 +146,52 @@ def remove_item(request, pk):
     item.delete()
     messages.success(request, f"Removed {name} from your collection.")
     return redirect(_return_url(request))
+
+
+@login_required
+def centering_page(request, pk):
+    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    context = {
+        "item": item,
+        "rules": photo_rules.PHOTO_RULES,
+        "sides": CenteringCheck.SIDES,
+        "visit": uuid.uuid4(),
+    }
+    return render(request, "cards/centering.html", context)
+
+
+@login_required
+@require_POST
+def centering_side(request, pk, side):
+    """Check one side's photo and return the fragment HTMX shows under it.
+
+    A refusal is still a 200, because HTMX doesn't display error responses.
+    """
+    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    if side not in CenteringCheck.SIDES:
+        raise Http404("A card has a front and a back.")
+    try:
+        visit = uuid.UUID(request.POST.get("visit", ""))
+    except ValueError:
+        return HttpResponseBadRequest("Reload the page and try again.")
+
+    result = photo_check.Result()
+    form = PhotoForm(request.POST, request.FILES)
+    # An upload too big to hold in memory is dropped, so it looks like no file.
+    size = int(request.META.get("CONTENT_LENGTH") or 0)
+    if not request.FILES and size > settings.FILE_UPLOAD_MAX_MEMORY_SIZE:
+        result = photo_check.Result(refusal=too_large_message())
+    elif form.is_valid():
+        result = photo_check.check(form.cleaned_data["photo"])
+        if result.found:
+            save_centering(item, visit, side, result.found)
+    else:
+        result = photo_check.Result(refusal=form.errors["photo"][0])
+
+    # What's saved for this side, which a refused retake leaves alone.
+    saved = queries.saved_centering(queries.centering_check(item, visit), side)
+    context = {"side": side, "result": result, "saved": saved}
+    return render(request, "cards/_centering_result.html", context)
 
 
 @login_required

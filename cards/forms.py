@@ -1,5 +1,9 @@
-from django import forms
+import io
 
+from django import forms
+from PIL import Image
+
+from . import photo_rules
 from .models import CollectionItem, Variant
 from .queries import SORT_CHOICES
 
@@ -59,3 +63,45 @@ class EditItemForm(forms.Form):
     notes = forms.CharField(
         required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 4})
     )
+
+
+def too_large_message():
+    return (
+        f"That photo is too large. The limit is {photo_rules.MAX_PHOTO_MB} MB "
+        "per photo."
+    )
+
+
+class PhotoForm(forms.Form):
+    """One side's photo. When valid, cleaned_data["photo"] is its bytes."""
+
+    photo = forms.FileField(error_messages={"required": "Choose a photo first."})
+
+    def clean_photo(self):
+        upload = self.cleaned_data["photo"]
+        if upload.size > photo_rules.MAX_PHOTO_MB * 1024 * 1024:
+            raise forms.ValidationError(too_large_message())
+        data = upload.read()
+        too_many_pixels = forms.ValidationError(
+            f"That photo has more than {photo_rules.MAX_MEGAPIXELS} megapixels."
+        )
+        try:
+            # Reads only the header, so nothing big is decoded before the checks.
+            # An iPhone's multi-picture (MPO) JPEG counts as a JPEG here.
+            with Image.open(io.BytesIO(data), formats=["JPEG"]) as image:
+                width, height = image.size
+        except Image.DecompressionBombError:
+            raise too_many_pixels
+        except (OSError, SyntaxError, ValueError):
+            raise forms.ValidationError(
+                "Only JPEG photos can be checked. On an iPhone, take the photo "
+                "here or pick it from your Photo Library, not from Files."
+            )
+        if width * height > photo_rules.MAX_MEGAPIXELS * 1_000_000:
+            raise too_many_pixels
+        # A thin strip would become enormous when resized to the working width.
+        if max(width, height) > photo_rules.MAX_SIDE_RATIO * min(width, height):
+            raise forms.ValidationError(
+                "That picture is too long and narrow to be a photo of a card."
+            )
+        return data

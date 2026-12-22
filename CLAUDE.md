@@ -47,6 +47,10 @@ This is a portfolio project and the owner needs to be able to explain every file
   annotated copies to `centering_debug/`, which git ignores. Development photos
   are in `centering_debug/originals/`, with hand-placed corners in
   `outlines.json` for cards the check can't find yet
+- `cards/photo_rules.py`: the photo instructions shown on the check page and
+  the upload limits. Change the rules only here
+- `cards/photo_check.py`: measures one uploaded photo and draws the lines on
+  it, all in memory
 - `evaluation/cards.csv`: the 40 physical cards for judging the centering check.
   `python manage.py split_evaluation_cards` splits them once, with a fixed
   seed, into 25 for building and 15 held back (`evaluation/split.csv`). Never

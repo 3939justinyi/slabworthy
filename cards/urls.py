@@ -10,6 +10,12 @@ urlpatterns = [
     path("collection/", views.my_collection, name="my_collection"),
     path("collection/<int:pk>/edit/", views.edit_item, name="edit_item"),
     path("collection/<int:pk>/remove/", views.remove_item, name="remove_item"),
+    path("collection/<int:pk>/centering/", views.centering_page, name="centering"),
+    path(
+        "collection/<int:pk>/centering/<str:side>/",
+        views.centering_side,
+        name="centering_side",
+    ),
     path("cards/add/", views.add_card_search, name="add_card_search"),
     path("cards/search/", views.card_search_results, name="card_search"),
     path("cards/add/<str:tcgdex_id>/", views.add_card, name="add_card"),

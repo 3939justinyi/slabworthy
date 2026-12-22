@@ -17,11 +17,10 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from cards import centering
+from cards.photo_check import draw_borders, draw_outline
 
 OUTPUT_DIR = settings.BASE_DIR / "centering_debug"
 
-GREEN = (0, 200, 0)  # OpenCV draws in BGR
-RED = (0, 0, 255)
 WHITE = (255, 255, 255)
 
 
@@ -41,9 +40,9 @@ def annotate(photo_bytes, hand_outline=None):
                 raise
             corners = np.array(hand_outline)
             note = "HAND OUTLINE  "
-        _draw_quad(picture, corners, GREEN)
+        draw_outline(picture, corners)
         found = centering.find_borders(centering.flatten(image, corners))
-        _draw_quad(picture, _inner_corners(found, corners), RED)
+        draw_borders(picture, found, corners)
         text = (
             f"L/R {found.left_right:.1f}/{100 - found.left_right:.1f}  "
             f"T/B {found.top_bottom:.1f}/{100 - found.top_bottom:.1f}  "
@@ -62,26 +61,6 @@ def _hand_outline(path):
     if not outlines.is_file():
         return None
     return json.loads(outlines.read_text()).get(path.name)
-
-
-def _inner_corners(found, corners):
-    """Where the inner edges of the borders lie in the photo."""
-    px = centering.PX_PER_MM
-    left = found.left * px - 0.5
-    right = centering.FLAT_WIDTH - found.right * px - 0.5
-    top = found.top * px - 0.5
-    bottom = centering.FLAT_HEIGHT - found.bottom * px - 0.5
-    inner = np.float32([[[left, top], [right, top], [right, bottom], [left, bottom]]])
-    # Map from the flattened card back into the photo.
-    matrix = cv2.getPerspectiveTransform(
-        centering.FLAT_CORNERS, corners.astype(np.float32)
-    )
-    return cv2.perspectiveTransform(inner, matrix)[0]
-
-
-def _draw_quad(picture, corners, colour):
-    points = np.round(corners).astype(np.int32).reshape(-1, 1, 2)
-    cv2.polylines(picture, [points], isClosed=True, color=colour, thickness=1)
 
 
 def _write(picture, text):

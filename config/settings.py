@@ -219,7 +219,8 @@ STORAGES = {
 # the limit has its files discarded and request.FILES comes back empty.
 
 FILE_UPLOAD_HANDLERS = ['django.core.files.uploadhandler.MemoryFileUploadHandler']
-FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024  # 20 MB
+# A photo can be 20 MB (cards/photo_rules.py), plus the form around it.
+FILE_UPLOAD_MAX_MEMORY_SIZE = 21 * 1024 * 1024
 
 
 # Email

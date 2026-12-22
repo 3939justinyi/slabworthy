@@ -15,7 +15,14 @@ from django.db.models import (
     When,
 )
 
-from .models import Card, CollectionItem, PokemonType, PriceSnapshot
+from .centering import EDGES, Centering
+from .models import (
+    Card,
+    CenteringCheck,
+    CollectionItem,
+    PokemonType,
+    PriceSnapshot,
+)
 
 SORT_CHOICES = [
     ("newest", "Newest first"),
@@ -117,3 +124,18 @@ def collection_value(user):
 def owned_types(user):
     """Pokémon types that appear in this collection, for the filter list."""
     return PokemonType.objects.filter(cards__collection_items__user=user).distinct()
+
+
+def centering_check(item, visit):
+    """The check saved from this opening of the page, or None.
+
+    item must come from user_items, so this can't reach another user's check.
+    """
+    return CenteringCheck.objects.filter(item=item, visit=visit).first()
+
+
+def saved_centering(check, side):
+    """One side of a saved check as a Centering, or None if it isn't there."""
+    if check is None or getattr(check, f"{side}_left") is None:
+        return None
+    return Centering(**{edge: getattr(check, f"{side}_{edge}") for edge in EDGES})

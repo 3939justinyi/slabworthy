@@ -22,5 +22,6 @@ RUN SECRET_KEY=build-only DATABASE_URL=sqlite:///:memory: \
 RUN useradd --create-home app
 USER app
 
-# Railway sets PORT; 8000 is the local default.
-CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]
+# Railway sets PORT; 8000 is the local default. Threads let a slow photo upload
+# run without blocking other requests or hitting gunicorn's 30 second timeout.
+CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --threads 4"]

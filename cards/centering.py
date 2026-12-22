@@ -23,6 +23,7 @@ CARD_HEIGHT_MM = 88
 PX_PER_MM = 12
 FLAT_WIDTH = CARD_WIDTH_MM * PX_PER_MM
 FLAT_HEIGHT = CARD_HEIGHT_MM * PX_PER_MM
+EDGES = ("left", "right", "top", "bottom")
 # OpenCV puts pixel centres on whole numbers, so the card's outer edge sits
 # half a pixel outside the first and last rows and columns.
 FLAT_CORNERS = np.float32(
@@ -80,9 +81,23 @@ class Centering:
     def top_bottom(self):
         return _larger_share(self.top, self.bottom)
 
+    @property
+    def left_to_right(self):
+        """Left's and right's shares in that order, such as "45.0 / 55.0"."""
+        return _shares(self.left, self.right)
+
+    @property
+    def top_to_bottom(self):
+        return _shares(self.top, self.bottom)
+
 
 def _larger_share(a, b):
     return 100 * max(a, b) / (a + b)
+
+
+def _shares(a, b):
+    first = round(100 * a / (a + b), 1)
+    return f"{first:.1f} / {100 - first:.1f}"
 
 
 def measure(photo_bytes):
@@ -99,12 +114,22 @@ def load_photo(photo_bytes):
     try:
         with Image.open(io.BytesIO(photo_bytes)) as photo:
             # Phones store the picture sideways and record the turn in EXIF.
-            photo = ImageOps.exif_transpose(photo).convert("RGB")
-    except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
+            # Turned in place, and converted only if needed: each extra copy of
+            # a 48 megapixel photo costs about 150 MB.
+            ImageOps.exif_transpose(photo, in_place=True)
+            if photo.mode != "RGB":
+                photo = photo.convert("RGB")
+            height = round(photo.height * WORK_WIDTH / photo.width)
+            small = photo.resize((WORK_WIDTH, height), Image.Resampling.LANCZOS)
+    except (
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+        OSError,
+        SyntaxError,  # Pillow raises these two for some damaged files
+        ValueError,
+    ):
         raise CannotMeasure("That file isn't a photo that can be read.")
-    height = round(photo.height * WORK_WIDTH / photo.width)
-    photo = photo.resize((WORK_WIDTH, height), Image.Resampling.LANCZOS)
-    return np.asarray(photo)
+    return np.asarray(small)
 
 
 def find_card(image):

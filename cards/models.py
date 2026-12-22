@@ -100,6 +100,54 @@ class CollectionItem(models.Model):
         )
 
 
+def _result_field(label):
+    """Empty until that side of the card has been measured."""
+    return models.FloatField(label, null=True, blank=True)
+
+
+class CenteringCheck(models.Model):
+    """Border widths measured from photos of one collection item's card.
+
+    Widths are in millimetres. A ratio is the wider border's share of the pair,
+    so 55 means 55/45. Passing or failing isn't stored, because it depends on
+    grading standards.
+    """
+
+    SIDES = ("front", "back")
+
+    item = models.ForeignKey(
+        CollectionItem, on_delete=models.CASCADE, related_name="centering_checks"
+    )
+    checked_at = models.DateTimeField("date checked", auto_now_add=True)
+    # One per opening of the check page, so its front and back share a row.
+    visit = models.UUIDField()
+
+    front_left = _result_field("front left (mm)")
+    front_right = _result_field("front right (mm)")
+    front_top = _result_field("front top (mm)")
+    front_bottom = _result_field("front bottom (mm)")
+    front_left_right = _result_field("front left/right ratio")
+    front_top_bottom = _result_field("front top/bottom ratio")
+
+    back_left = _result_field("back left (mm)")
+    back_right = _result_field("back right (mm)")
+    back_top = _result_field("back top (mm)")
+    back_bottom = _result_field("back bottom (mm)")
+    back_left_right = _result_field("back left/right ratio")
+    back_top_bottom = _result_field("back top/bottom ratio")
+
+    class Meta:
+        ordering = ["-checked_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["item", "visit"], name="unique_centering_check_visit"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.item.card.name}, {self.checked_at:%Y-%m-%d %H:%M}"
+
+
 class PriceSnapshot(models.Model):
     """The raw (ungraded) price of one variant of a card on one date."""
 

@@ -26,7 +26,8 @@
             <small>as of {{ item.price_date|date:"M j, Y" }}</small>
           {% endif %}
         </small><br>
-        <a href="{% url 'edit_item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">Edit</a>
+        <a href="{% url 'edit_item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">Edit</a><br>
+        <a href="{% url 'centering' item.pk %}" role="button" class="outline centering-button">Check centering</a>
       </article>
     {% endfor %}
   </div>

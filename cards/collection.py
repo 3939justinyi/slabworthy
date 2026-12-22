@@ -5,7 +5,14 @@ from django.db.models import F
 from django.utils import timezone
 
 from . import tcgdex
-from .models import Card, CollectionItem, PokemonType, PriceSnapshot
+from .centering import EDGES
+from .models import (
+    Card,
+    CenteringCheck,
+    CollectionItem,
+    PokemonType,
+    PriceSnapshot,
+)
 
 
 def save_card(card_data):
@@ -93,5 +100,17 @@ def update_item(item, *, quantity, condition, notes):
     match.notes = "\n".join(dict.fromkeys(n for n in [match.notes, notes] if n))
     match.added_at = min(match.added_at, item.added_at)
     match.save(update_fields=["quantity", "notes", "added_at"])
+    # Deleting a row deletes its centering checks, so move them first.
+    item.centering_checks.update(item=match)
     item.delete()
     return match
+
+
+def save_centering(item, visit, side, found):
+    """Save one side of a check, leaving the other side as it was."""
+    names = (*EDGES, "left_right", "top_bottom")
+    CenteringCheck.objects.update_or_create(
+        item=item,
+        visit=visit,
+        defaults={f"{side}_{name}": getattr(found, name) for name in names},
+    )

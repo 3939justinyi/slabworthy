@@ -2,8 +2,9 @@
 
 Slabworthy is a web app for tracking a Pokémon card collection: add cards from
 the TCGdex catalog with their variant and condition, and see what they're worth
-at TCGplayer market prices. A centering check from phone photos, to help decide
-whether grading is worth the fee, is coming next.
+at TCGplayer market prices. Each card also has a centering check from phone
+photos, which are never written to disk. Using it to decide whether grading is
+worth the fee is coming next.
 
 **Live: <https://slabworthy-production.up.railway.app>** (the demo button needs
 no sign up)
