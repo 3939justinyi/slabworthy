@@ -7,7 +7,13 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from cards.centering import CannotMeasure, measure
+from cards.centering import (
+    FLAT_HEIGHT,
+    FLAT_WIDTH,
+    CannotMeasure,
+    find_borders,
+    measure,
+)
 from cards.management.commands.check_centering import annotate
 
 YELLOW = (238, 196, 48)
@@ -48,6 +54,77 @@ def draw_full_art(seed=0):
     return cv2.resize(card, size, interpolation=cv2.INTER_NEAREST)
 
 
+def smooth_noise(rng, shape, blur_mm, depth):
+    """Random patches about blur_mm across, from -depth to depth."""
+    small = rng.normal(size=(shape[0] // 10, shape[1] // 10)).astype(np.float32)
+    small = cv2.GaussianBlur(small, (0, 0), blur_mm * DRAW_PX_PER_MM / 10)
+    small *= depth / np.abs(small).max()
+    return cv2.resize(small, (shape[1], shape[0]))[..., None]
+
+
+def draw_weak_back(borders_mm, seed=0):
+    """A back whose dark border is only a little darker than what's inside it.
+
+    Colours come from phone photos of real backs. A bright swirl further in
+    gives a much stronger edge than the border does.
+    """
+    rng = np.random.default_rng(seed)
+    left, right, top, bottom = (round(b * DRAW_PX_PER_MM) for b in borders_mm)
+    height, width = 88 * DRAW_PX_PER_MM, 63 * DRAW_PX_PER_MM
+    inside = np.full((height, width, 3), (45, 57, 76), np.float32)
+    inside += smooth_noise(rng, (height, width), 4, 9)
+    swirl = np.zeros((height, width), np.float32)
+    centre = (width // 2, height // 2)
+    for x, y in ((24, 36), (22, 27), (17, 18)):
+        axes = (x * DRAW_PX_PER_MM, y * DRAW_PX_PER_MM)
+        cv2.ellipse(swirl, centre, axes, 0, 0, 360, 1, 3 * DRAW_PX_PER_MM)
+    swirl = cv2.GaussianBlur(swirl, (0, 0), 0.7 * DRAW_PX_PER_MM)[..., None]
+    inside += swirl * (105, 95, 85)
+    card = np.empty((height, width, 3), np.float32)
+    card[:] = (18, 30, 60)
+    inner = np.s_[top : height - bottom, left : width - right]
+    card[inner] = inside[inner]
+    return np.clip(card, 0, 255).astype(np.uint8)
+
+
+def draw_foil_front(borders_mm, seed=0, glitter=0):
+    """A silver foil border beside a silver frame, under uneven glare.
+
+    Glare crosses the card in bands. The foil reflects more of it than the
+    frame does, so the border is lighter than the frame in some places, darker
+    in others, and varies more along its length than it differs from the frame.
+    glitter adds bright specks to the foil, as when light catches it directly.
+    """
+    rng = np.random.default_rng(seed)
+    height, width = 88 * DRAW_PX_PER_MM, 63 * DRAW_PX_PER_MM
+    left, right, top, bottom = (round(b * DRAW_PX_PER_MM) for b in borders_mm)
+    inner = np.s_[top : height - bottom, left : width - right]
+    inset = round(2.5 * DRAW_PX_PER_MM)
+    picture = np.s_[
+        top + inset : height - bottom - inset, left + inset : width - right - inset
+    ]
+    card = np.empty((height, width, 3), np.uint8)
+    card[:] = (132, 120, 94)
+    card[inner] = (110, 110, 108)
+    # The picture's edge is a stronger step than the border's, but deeper in.
+    card[picture] = (120, 75, 45)
+    # Small print sits in the bottom border, as on real cards.
+    baseline = (width * 3 // 10, height - bottom // 3)
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    cv2.putText(card, "2026 SMALL PRINT / SMALL PRINT", baseline, font, 1, (40,) * 3, 3)
+
+    foil = np.ones((height, width, 1), np.float32)
+    foil[inner] = 0.35
+    bands = rng.normal(size=(height, 3)).astype(np.float32)
+    bands = cv2.GaussianBlur(bands, (1, 481), sigmaX=0, sigmaY=4 * DRAW_PX_PER_MM)
+    bands = bands[:, None] / np.abs(bands).max()
+    patches = smooth_noise(rng, (height, width), 6, 20)
+    grain = rng.normal(0, 12, size=(height, width, 1))
+    specks = smooth_noise(rng, (height, width), 0.5, glitter)
+    glare = 60 * bands + patches + grain + specks
+    return np.clip(card + foil * glare, 0, 255).astype(np.uint8)
+
+
 def rounded_mask(height, width, radius):
     mask = np.zeros((height, width), np.float32)
     cv2.rectangle(mask, (radius, 0), (width - 1 - radius, height - 1), 1, -1)
@@ -58,8 +135,14 @@ def rounded_mask(height, width, radius):
     return mask
 
 
-def photograph(card, angle=0, tilt=0.0, blur=1.2, noise=4.0, seed=0):
-    """Place the card on a dark table, turned and in perspective, as a JPEG."""
+DARK_TABLE = (22, 24, 30)
+WHITE_TABLE = (225, 225, 222)
+
+
+def photograph(
+    card, angle=0, tilt=0.0, blur=1.2, noise=4.0, seed=0, table_colour=DARK_TABLE
+):
+    """Place the card on a plain table, turned and in perspective, as a JPEG."""
     rng = np.random.default_rng(seed)
     canvas_w, canvas_h = 2400, 3000
     height, width = card.shape[:2]
@@ -82,7 +165,7 @@ def photograph(card, angle=0, tilt=0.0, blur=1.2, noise=4.0, seed=0):
     mask = rounded_mask(height, width, radius=3 * DRAW_PX_PER_MM)
     alpha = cv2.warpPerspective(mask, matrix, (canvas_w, canvas_h))[..., None]
 
-    table = np.full((canvas_h, canvas_w, 3), (22, 24, 30), np.float32)
+    table = np.full((canvas_h, canvas_w, 3), table_colour, np.float32)
     photo = table * (1 - alpha) + placed * alpha
     photo = cv2.GaussianBlur(photo, (0, 0), blur)
     photo += rng.normal(0, noise, size=photo.shape)
@@ -120,6 +203,59 @@ def test_measures_known_borders(border, frame, borders_mm, angle, tilt):
     assert centering.top_bottom == pytest.approx(share(top, bottom), abs=1)
     measured = (centering.left, centering.right, centering.top, centering.bottom)
     assert measured == pytest.approx(borders_mm, abs=0.15)
+
+
+# Backs and foil fronts failed on real photos. The white table keeps the outline
+# easy to find, so these test the borders alone.
+WEAK_EDGE_BORDERS = [(3.5, 2.7, 3.3, 3.8), (2.2, 3.1, 2.6, 2.4)]
+
+
+def measure_on_white(card, seed):
+    return measure(
+        photograph(card, angle=4, tilt=0.02, seed=seed, table_colour=WHITE_TABLE)
+    )
+
+
+def assert_ratios(centering, borders_mm):
+    left, right, top, bottom = borders_mm
+    assert centering.left_right == pytest.approx(share(left, right), abs=1)
+    assert centering.top_bottom == pytest.approx(share(top, bottom), abs=1)
+
+
+@pytest.mark.parametrize("seed", range(4))
+@pytest.mark.parametrize("borders_mm", WEAK_EDGE_BORDERS)
+def test_measures_a_back_with_a_weak_border_edge(seed, borders_mm):
+    centering = measure_on_white(draw_weak_back(borders_mm, seed=seed), seed)
+
+    assert_ratios(centering, borders_mm)
+
+
+def test_foil_front_is_measured_right_and_rarely_refused():
+    refused = 0
+    for borders_mm in WEAK_EDGE_BORDERS:
+        for seed in range(4):
+            try:
+                centering = measure_on_white(draw_foil_front(borders_mm, seed), seed)
+            except CannotMeasure:
+                refused += 1
+                continue
+            assert_ratios(centering, borders_mm)
+    assert refused <= 2, "of 8"
+
+
+@pytest.mark.parametrize("glitter", [50, 100, 150, 200, 250])
+def test_glittering_foil_is_measured_right_or_refused(glitter):
+    # Glitter can drown the border's edge but not the picture's edge inside it,
+    # which must not be taken for the border.
+    for seed in range(6):
+        card = draw_foil_front((2.6, 2.5, 2.7, 2.5), seed=seed, glitter=glitter)
+        size = (FLAT_WIDTH, FLAT_HEIGHT)
+        flat = cv2.resize(card, size, interpolation=cv2.INTER_AREA)
+        try:
+            centering = find_borders(flat)
+        except CannotMeasure:
+            continue
+        assert_ratios(centering, (2.6, 2.5, 2.7, 2.5))
 
 
 def test_card_lying_sideways_is_stood_up():
@@ -201,3 +337,17 @@ def test_check_centering_reports_a_refusal():
     text, _ = annotate(jpeg(np.full((800, 600, 3), 25, np.uint8)))
 
     assert text.startswith("No card found")
+
+
+def test_check_centering_falls_back_to_a_hand_outline_and_says_so():
+    # A dark back on a dark table: the card isn't found without help.
+    borders = (3.5, 2.7, 3.3, 3.8)
+    card = draw_weak_back(borders)
+    card = cv2.resize(card, (756, 1056), interpolation=cv2.INTER_AREA)
+    image = np.full((1600, 1200, 3), (18, 30, 60), np.uint8)
+    image[200:1256, 200:956] = card
+    outline = [[199.5, 199.5], [955.5, 199.5], [955.5, 1255.5], [199.5, 1255.5]]
+    photo = jpeg(image)
+
+    assert annotate(photo)[0].startswith("No card found")
+    assert annotate(photo, outline)[0].startswith("HAND OUTLINE  L/R 56.")

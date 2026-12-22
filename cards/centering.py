@@ -39,12 +39,21 @@ MIN_CARD_AREA = 0.05  # share of the photo the card must cover
 SIDE_MIDDLE = (0.15, 0.85)  # part of each side used for its line; skips round corners
 PROPORTION_TOLERANCE = 0.15  # how far width/height may be from 63/88
 
-# Finding the borders.
-BORDER_SAMPLE_MM = (0.4, 0.8)  # depth at which the border colour is sampled
-ENTER_BORDER_MM = 1.0  # the border must start within this depth of the edge
-MAX_BORDER_MM = 10.0  # inner edges deeper than this are not looked for
-BORDER_CONTRAST = 20.0  # colour difference (CIE delta E) that ends the border
-REFINE_MM = 0.4  # window around the threshold crossing for the sub-pixel edge
+# Finding the borders. Left and right (or top and bottom) add up to about 5 to
+# 7 mm on real cards, so this range covers a border from dead centre out to
+# 70/30 on the narrowest and 85/15 on the widest. It is the same for every
+# photo; never adjust it to suit one.
+BORDER_RANGE_MM = (1.5, 6.0)
+CARD_EDGE_MM = 0.8  # the card's own edge can still show up to this depth
+SEGMENTS = 20  # pieces each side is cut into, which must agree on the depth
+STEP_WINDOW_MM = 0.33  # how much is averaged on each side of a colour step
+DEPTH_TOLERANCE_MM = 0.17  # how far the pieces' steps may wander from each other
+AGREEMENT = 75  # percent of the pieces that must show the step
+MIN_STEP = 3.0  # colour difference (CIE delta E); about the least an eye notices
+STAND_OUT = 4.0  # times stronger than the side's typical step
+# ... and this many times stronger than anything in the border outside it. Real
+# edges scored 10 or more; false ones on synthetic glittering foil 6.3 or less.
+QUIET_BORDER = 8.0
 
 
 class CannotMeasure(Exception):
@@ -207,39 +216,59 @@ def find_borders(flat):
 
 
 def _border_width(name, strip):
-    """Depth in mm at which the border gives way to the artwork."""
+    """Depth in mm of the outermost colour step that runs along the whole side.
+
+    The border's inner edge is a straight line, so every piece of the side
+    changes colour at nearly the same depth. Glare, print and artwork don't.
+    Comparing colours only across the step means it doesn't matter if the
+    border's colour drifts along the side, as foil does.
+    """
     rows = len(strip)
+    window = _px(STEP_WINDOW_MM)
+    tolerance = _px(DEPTH_TOLERANCE_MM)
+    nearest, deepest = (_px(mm) for mm in BORDER_RANGE_MM)
     # The middle of the side only: corners are rounded and often worn.
-    strip = strip[int(rows * 0.2) : int(rows * 0.8), : round(MAX_BORDER_MM * PX_PER_MM)]
-    sample = strip[:, _px(BORDER_SAMPLE_MM[0]) : _px(BORDER_SAMPLE_MM[1])]
-    border_colour = np.median(sample.reshape(-1, 3), axis=0)
-    difference = np.linalg.norm(strip - border_colour, axis=2)
-    # The median over all rows ignores the rows where the artwork happens to
-    # match the border colour. The edge is straight, so the rest agree on it.
-    profile = np.median(difference, axis=0)
+    strip = strip[int(rows * 0.2) : int(rows * 0.8), : deepest + 2 * window]
+    pieces = np.stack([p.mean(axis=0) for p in np.array_split(strip, SEGMENTS)])
 
+    # steps[piece, d]: colour change at d pixels from the edge, between the
+    # average of the columns just before d and of those just after.
+    steps = np.zeros(pieces.shape[:2], np.float32)
+    for d in range(window, pieces.shape[1] - window + 1):
+        before = pieces[:, d - window : d].mean(axis=1)
+        after = pieces[:, d : d + window].mean(axis=1)
+        steps[:, d] = np.linalg.norm(after - before, axis=1)
+
+    # The step that most pieces reach at each depth, give or take the tolerance.
+    nearby = cv2.dilate(steps, np.ones((1, 2 * tolerance + 1), np.uint8))
+    shared = np.percentile(nearby, 100 - AGREEMENT, axis=0)
+    typical = np.median(shared[nearest : deepest + 1])
+    limit = max(MIN_STEP, STAND_OUT * typical)
     not_found = CannotMeasure(f"Couldn't find the {name} border.")
-    inside = np.flatnonzero(profile < BORDER_CONTRAST)
-    if not len(inside) or inside[0] > _px(ENTER_BORDER_MM):
+    found = np.flatnonzero(shared[nearest : deepest + 1] >= limit)
+    if not len(found):
         raise not_found
-    beyond = np.flatnonzero(profile[inside[0] :] >= BORDER_CONTRAST)
-    if not len(beyond):
-        raise not_found
-    crossing = inside[0] + beyond[0]
 
-    # The threshold crossing moves with blur and contrast. The steepest point
-    # of the profile doesn't, so find that near the crossing, between pixels.
-    steps = np.diff(profile)  # steps[k] is the change from column k to k + 1
-    window = _px(REFINE_MM)
-    low = max(crossing - window, 1)
-    high = min(crossing + window, len(steps) - 1)
-    k = low + int(np.argmax(steps[low:high]))
-    before, peak, after = steps[k - 1], steps[k], steps[k + 1]
+    # A step starts to show a little before its centre, so look just past the
+    # outermost depth found for the centre itself.
+    start = nearest + found[0]
+    reach = slice(start, start + 2 * window + tolerance)
+    centre = start + int(np.argmax(np.median(steps[:, reach], axis=0)))
+
+    # If the foil outside this step is nearly as uneven, this may be glare, or
+    # the picture's edge with the real border edge lost in the glare before it.
+    outside = shared[_px(CARD_EDGE_MM) : centre - 2 * window]
+    if len(outside) and shared[centre] < QUIET_BORDER * outside.max():
+        raise not_found
+    return np.median([_peak(piece, centre, tolerance) for piece in steps]) / PX_PER_MM
+
+
+def _peak(values, centre, reach):
+    """Position of the highest value within reach of centre, between pixels."""
+    k = centre - reach + int(np.argmax(values[centre - reach : centre + reach + 1]))
+    before, peak, after = values[k - 1 : k + 2]
     curve = before - 2 * peak + after
-    shift = 0.5 * (before - after) / curve if curve < 0 else 0.0
-    # Column k's centre is k + 0.5 px from the edge, so the step between
-    # columns k and k + 1 sits at k + 1.
-    return (k + 1 + shift) / PX_PER_MM
+    return k + (0.5 * (before - after) / curve if curve < 0 else 0.0)
 
 
 def _px(mm):

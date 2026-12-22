@@ -44,11 +44,14 @@ This is a portfolio project and the owner needs to be able to explain every file
   network (`cards/tests/conftest.py` blocks it)
 - `cards/centering.py`: measures border widths from the bytes of one photo.
   No models or Django. `python manage.py check_centering PHOTO...` saves
-  annotated copies to `centering_debug/`, which git ignores
+  annotated copies to `centering_debug/`, which git ignores. Development photos
+  are in `centering_debug/originals/`, with hand-placed corners in
+  `outlines.json` for cards the check can't find yet
 - `evaluation/cards.csv`: the 40 physical cards for judging the centering check.
   `python manage.py split_evaluation_cards` splits them once, with a fixed
   seed, into 25 for building and 15 held back (`evaluation/split.csv`). Never
   tune on the held-back 15
+- `evaluation/notes.md`: dated results of the centering check on real photos
 
 ## Deployment (Railway)
 

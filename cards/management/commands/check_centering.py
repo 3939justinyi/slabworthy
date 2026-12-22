@@ -1,8 +1,14 @@
 """Run the centering check on photos and save annotated copies to look at.
 
 A tool for tuning cards/centering.py on real photos; the app doesn't use it.
+
+An outlines.json beside the photos can hold corners placed by hand, so the
+border step can be checked on photos whose card isn't found yet. It maps a file
+name to four [x, y] corners, clockwise from the top left, on the photo resized
+to centering.WORK_WIDTH.
 """
 
+import json
 from pathlib import Path
 
 import cv2
@@ -19,12 +25,22 @@ RED = (0, 0, 255)
 WHITE = (255, 255, 255)
 
 
-def annotate(photo_bytes):
-    """Measure one photo. Returns the result as text and an annotated BGR image."""
+def annotate(photo_bytes, hand_outline=None):
+    """Measure one photo. Returns the result as text and an annotated BGR image.
+
+    hand_outline is used only if the card can't be found, and the text says so.
+    """
     image = centering.load_photo(photo_bytes)
     picture = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+    note = ""
     try:
-        corners = centering.find_card(image)
+        try:
+            corners = centering.find_card(image)
+        except centering.CannotMeasure:
+            if hand_outline is None:
+                raise
+            corners = np.array(hand_outline)
+            note = "HAND OUTLINE  "
         _draw_quad(picture, corners, GREEN)
         found = centering.find_borders(centering.flatten(image, corners))
         _draw_quad(picture, _inner_corners(found, corners), RED)
@@ -36,8 +52,16 @@ def annotate(photo_bytes):
         )
     except centering.CannotMeasure as refusal:
         text = str(refusal)
+    text = note + text
     _write(picture, text)
     return text, picture
+
+
+def _hand_outline(path):
+    outlines = path.parent / "outlines.json"
+    if not outlines.is_file():
+        return None
+    return json.loads(outlines.read_text()).get(path.name)
 
 
 def _inner_corners(found, corners):
@@ -77,7 +101,7 @@ class Command(BaseCommand):
             if not path.is_file():
                 raise CommandError(f"No such file: {path}")
             try:
-                text, picture = annotate(path.read_bytes())
+                text, picture = annotate(path.read_bytes(), _hand_outline(path))
             except centering.CannotMeasure as refusal:
                 # The photo couldn't be read, so there's nothing to draw on.
                 self.stdout.write(f"{path.name}: {refusal}")
