@@ -23,8 +23,8 @@ RULES = (
     "The scanner left a dark shadow just outside each top edge. Click where the "
     "card starts, not on the shadow.",
     "If a card is in a sleeve, click the card's edge and not the sleeve's.",
-    "If a line is printed inside the border, like on card 35, click the outer "
-    "side of that line.",
+    "If a line is printed inside the border, like on card 35, click past it, "
+    "where the art starts.",
 )
 ZOOM = 4  # screen points for each scan pixel
 VIEW = 760  # points across the zoomed view: 190 scan pixels, or 8 mm

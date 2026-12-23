@@ -119,3 +119,25 @@ here says how accurate the check is on backs.
 **Never use these for an accuracy number:** the images in `Pokemon_photos 2` and
 in `Synthetic_card_backs`. They were edited or generated, so they don't show
 where a real card's borders are.
+
+## 2026-12-23: measuring the borders by hand
+
+All 30 fronts were measured from the 600 dpi scans with `measure_borders.py`,
+which uses nothing from the check. On each side, zoomed in on one line across it,
+I clicked the card's edge and then the inner edge of the border. Ten cards came
+round again at the end for a second look. The tool showed no widths or ratios,
+and no card was skipped. `measurements.csv` has the widths and click positions.
+
+**Card 35** has a black line printed inside its border. I clicked past it, where
+the art starts, on all four sides both times, so its borders include the line.
+
+**Card size.** From the edge clicks, the 30 cards average 63.04 by 87.91 mm. A
+card is 63 by 88 mm.
+
+**Second looks.** A ratio point is one point of a ratio such as 55/45. Over the
+20 ratios (left to right and top to bottom on 10 cards), the second look differs
+from the first by 0.5 points on average and 2.7 at most (card 30, top to bottom).
+This shows how much the clicks vary, not how close they are to the truth.
+
+**For the accuracy test,** the 10 cards measured twice will use the average of
+both looks.
