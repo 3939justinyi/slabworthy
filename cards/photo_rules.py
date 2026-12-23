@@ -2,6 +2,7 @@
 
 # Shown on the check page, in this order.
 PHOTO_RULES = (
+    "Take the card out of its sleeve if you can.",
     "Lay the card on plain white paper.",
     "Shoot from straight above.",
     "Keep the card upright in the photo, with its top at the top.",
