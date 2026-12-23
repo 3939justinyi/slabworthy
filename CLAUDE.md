@@ -56,6 +56,10 @@ This is a portfolio project and the owner needs to be able to explain every file
   a fixed seed, into 15 for building and 15 held back (`evaluation/split.csv`).
   Never tune on the held-back 15. `evaluation/notes.md` lists images that must
   never be used for an accuracy number
+- `evaluation/measure_borders.py`: the window for measuring the 30 cards' borders
+  by hand from the scans, saved to `evaluation/measurements.csv`. It's the answer
+  key for the accuracy test, so it must never use `cards/centering.py`.
+  `measurements.py` beside it holds what gets recorded
 - `evaluation/notes.md`: dated results of the centering check on real photos
 
 ## Deployment (Railway)
