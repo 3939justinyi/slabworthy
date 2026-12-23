@@ -91,3 +91,31 @@ photos above gave the same results, to within 0.1 point.
   the one on blue. The right edge is about a third as strong as on blue. The left
   and top edges can be seen by eye, but don't stand out enough from the foil
   for the check to trust them.
+
+## 2026-12-23: the evaluation cards
+
+30 cards, **fronts only**. `cards.csv` labels each with its number in the
+original scans (`Desktop/Pokemon`, outside git). None of them is one of the four
+cards used to develop the check.
+
+| Numbers | Scan |
+|---|---|
+| 5, 6 | `pokemon-.jpg` |
+| 9 to 11 | `pokemon-0001.jpg` |
+| 16 | `pokemon-0002.jpg` |
+| 19 to 24 | `pokemon-0006.jpg` |
+| 25 to 30 | `pokemon-0007.jpg` |
+| 31 to 36 | `pokemon-0008.jpg` |
+| 37 to 42 | `pokemon-0010.jpg` |
+
+The other scan pages, and the other cards on these pages, are left out because
+they have cut-off borders or backs that can't be matched.
+
+**Why fronts only.** Many backs can't be matched to their card. Of these 30, 14
+have a back known only to be one of a group of four or five (21 to 24, 26 to 30
+and 31 to 35). The backs of 5, 6, 9, 10 and 11 were never scanned. So nothing
+here says how accurate the check is on backs.
+
+**Never use these for an accuracy number:** the images in `Pokemon_photos 2` and
+in `Synthetic_card_backs`. They were edited or generated, so they don't show
+where a real card's borders are.

@@ -51,10 +51,11 @@ This is a portfolio project and the owner needs to be able to explain every file
   the upload limits. Change the rules only here
 - `cards/photo_check.py`: measures one uploaded photo and draws the lines on
   it, all in memory
-- `evaluation/cards.csv`: the 40 physical cards for judging the centering check.
-  `python manage.py split_evaluation_cards` splits them once, with a fixed
-  seed, into 25 for building and 15 held back (`evaluation/split.csv`). Never
-  tune on the held-back 15
+- `evaluation/cards.csv`: the 30 physical cards for judging the centering check,
+  fronts only. `python manage.py split_evaluation_cards` splits them once, with
+  a fixed seed, into 15 for building and 15 held back (`evaluation/split.csv`).
+  Never tune on the held-back 15. `evaluation/notes.md` lists images that must
+  never be used for an accuracy number
 - `evaluation/notes.md`: dated results of the centering check on real photos
 
 ## Deployment (Railway)

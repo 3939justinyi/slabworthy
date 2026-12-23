@@ -1,41 +1,31 @@
 label,tcgdex_id,note
-E01,,
-E02,,
-E03,,
-E04,,
-E05,,
-E06,,
-E07,,
-E08,,
-E09,,
-E10,,
-E11,,
-E12,,
-E13,,
-E14,,
-E15,,
-E16,,
-E17,,
-E18,,
-E19,,
-E20,,
-E21,,
-E22,,
-E23,,
-E24,,
-E25,,
-E26,,
-E27,,
-E28,,
-E29,,
-E30,,
-E31,,
-E32,,
-E33,,
-E34,,
-E35,,
-E36,,
-E37,,
-E38,,
-E39,,
-E40,,
+5,mee-016,"Basic Metal Energy, MEE 016"
+6,mee-013,"Basic Psychic Energy, MEE 013"
+9,30th-077,"Comfey, 30C 077/128"
+10,30th-003,"Volbeat, 30C 003/128"
+11,30th-097,"Deino, 30C 097/128"
+16,30th-118,"Eevee, 30C 118/128"
+19,base3-49,"Horsea, Fossil 49/62"
+20,,"Moltres (파이어), Korean CP5 005/036; no Korean TCGdex entry"
+21,,"Galarian Darmanitan (가라르 불비달마), Korean S7R 023/067; no Korean TCGdex entry"
+22,,"Simisage (야나키), Korean S7R 006/067; no Korean TCGdex entry"
+23,,"Eldegoss (백솜모카), Korean S6a 010/069; no Korean TCGdex entry"
+24,,"Sizzlipede (태우지네), Korean S7R 016/067; no Korean TCGdex entry"
+25,SV7a-055,"ぼうがいレター, Japanese SV7a 055/064"
+26,me06-071,"Zarude, DLR 071/103"
+27,sv08.5-084,"Lopunny, PRE 084/131"
+28,me06-035,"Thundurus, DLR 035/103"
+29,sv08.5-120,"Professor Sada’s Vitality, PRE 120/131"
+30,me06-102,"Tate & Liza’s Training, DLR 102/103"
+31,me06-010,"Wimpod, DLR 010/103"
+32,me06-064,"Purrloin, DLR 064/103"
+33,me06-040,"Wattrel, DLR 040/103"
+34,me06-077,"Tauros, DLR 077/103"
+35,,"Kommo-o GX (짜랑고우거 GX), Korean SM2K 041/050; no Korean TCGdex entry"
+36,30th-136,"Drifloon, 30C 136/128"
+37,30th-054,"Pikachu ex, 30C 054/128"
+38,30th-133,"Zapdos, 30C 133/128"
+39,30th-145,"Hisuian Zorua, 30C 145/128"
+40,30th-144,"Meowth, 30C 144/128"
+41,30th-137,"Chandelure, 30C 137/128"
+42,me06-116,"Altaria, DLR 116/103"
