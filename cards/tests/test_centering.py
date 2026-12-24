@@ -13,6 +13,7 @@ from cards.centering import (
     CannotMeasure,
     Step,
     _choose_pair,
+    even_light,
     find_borders,
     measure,
 )
@@ -142,7 +143,14 @@ WHITE_TABLE = (225, 225, 222)
 
 
 def photograph(
-    card, angle=0, tilt=0.0, blur=1.2, noise=4.0, seed=0, table_colour=DARK_TABLE
+    card,
+    angle=0,
+    tilt=0.0,
+    blur=1.2,
+    noise=4.0,
+    seed=0,
+    table_colour=DARK_TABLE,
+    light=1,
 ):
     """Place the card on a plain table, turned and in perspective, as a JPEG."""
     rng = np.random.default_rng(seed)
@@ -171,6 +179,7 @@ def photograph(
     photo = table * (1 - alpha) + placed * alpha
     photo = cv2.GaussianBlur(photo, (0, 0), blur)
     photo += rng.normal(0, noise, size=photo.shape)
+    photo *= light
     return jpeg(np.clip(photo, 0, 255).astype(np.uint8))
 
 
@@ -299,6 +308,15 @@ def test_a_thin_border_is_believed_beside_a_wide_one():
     assert choose([(0.6, 20)], [(5.4, 20)]) == (0.6, 5.4)
 
 
+def test_a_line_nearer_the_edge_than_any_border_is_dropped():
+    flat = np.full((FLAT_HEIGHT, FLAT_WIDTH, 3), SILVER, np.uint8)
+    flat[:, 5:] = YELLOW  # 0.4 mm from the left edge
+    flat[:, -62:] = FRAME_RED  # 5.2 mm from the right edge
+
+    with pytest.raises(CannotMeasure, match="far off center: the right border"):
+        find_borders(flat)
+
+
 def test_a_much_fainter_pair_further_in_is_ignored():
     assert choose([(2.2, 21)], [(2.8, 23), (4.6, 10)]) == (2.2, 2.8)
 
@@ -339,9 +357,9 @@ def on_paper(card):
     return photo
 
 
-def finish(photo):
+def finish(photo, light=1):
     noise = np.random.default_rng(0).normal(0, 2, photo.shape)
-    photo = cv2.GaussianBlur(photo, (0, 0), 1) + noise
+    photo = (cv2.GaussianBlur(photo, (0, 0), 1) + noise) * light
     return jpeg(np.clip(photo, 0, 255).astype(np.uint8))
 
 
@@ -356,14 +374,66 @@ def test_writing_that_touches_the_card_doesnt_hide_it():
 
 
 def test_a_gap_in_the_cards_edge_doesnt_hide_it():
-    photo = on_paper(draw_card(SILVER, FRAME_RED, UNEVEN))
+    photo = on_paper(draw_card(YELLOW, FRAME_RED, UNEVEN))
     # Part of the top border is the colour of the paper.
     photo[100:130, 350:550] = WHITE_TABLE
 
     assert_ratios(measure(finish(photo)), UNEVEN)
 
 
-def in_sleeve(margins_mm, seen=("left", "right", "top", "bottom")):
+# Half the drawn light is about what the real photos have: paper near 110.
+@pytest.mark.parametrize("light", [0.2, 0.3, 0.5, 0.75, 1])
+@pytest.mark.parametrize("border", [YELLOW, BACK_BLUE])
+def test_measures_the_same_card_in_dark_and_bright_light(border, light):
+    card = draw_card(border, FRAME_RED, UNEVEN)
+    photo = photograph(card, angle=4, table_colour=WHITE_TABLE, light=light)
+
+    assert_ratios(measure(photo), UNEVEN)
+
+
+@pytest.mark.parametrize("light", [0.2, 1])
+def test_a_sleeve_is_refused_in_dark_and_bright_light(light):
+    with pytest.raises(CannotMeasure, match="sleeve, take it out"):
+        measure(in_sleeve((1.5, 1.5, 1.5, 1.5), light=light))
+
+
+@pytest.mark.parametrize("level", [40, 90, 200])
+def test_the_paper_ends_at_the_same_brightness_beside_a_dark_table(level):
+    photo = np.full((1600, 1200, 3), level, np.uint8)
+    photo[:, :150] = 8  # the table, along the left edge
+
+    evened = even_light(photo)
+
+    assert evened[800, 600] == pytest.approx(125, abs=1)
+
+
+def test_brightening_a_dark_table_doesnt_wash_out_the_card():
+    photo = np.full((1600, 1200, 3), 25, np.uint8)
+    photo[400:1200, 300:900] = 200
+
+    evened = even_light(photo)
+
+    # The card reaches full brightness and no more, so the table stays dark.
+    assert evened[800, 600] == pytest.approx(255, abs=1)
+    assert evened[800, 100] == pytest.approx(32, abs=1)
+
+
+def test_refuses_a_photo_thats_too_bright():
+    photo = on_paper(draw_card(YELLOW, FRAME_RED, UNEVEN))
+
+    with pytest.raises(CannotMeasure, match="too bright"):
+        measure(finish(photo, light=1.3))
+
+
+def test_refuses_when_only_one_colour_is_washed_out():
+    photo = np.full((1600, 1200, 3), 120, np.uint8)
+    photo[:100] = (255, 180, 120)
+
+    with pytest.raises(CannotMeasure, match="too bright"):
+        even_light(photo)
+
+
+def in_sleeve(margins_mm, seen=("left", "right", "top", "bottom"), light=1):
     """A card in a clear sleeve, with the sleeve's edge showing on some sides."""
     photo = on_paper(draw_card(YELLOW, FRAME_GREEN, UNEVEN))
     left, right, top, bottom = (round(12 * mm) for mm in margins_mm)
@@ -376,7 +446,7 @@ def in_sleeve(margins_mm, seen=("left", "right", "top", "bottom")):
     }
     for side in seen:
         cv2.line(photo, *ends[side], (120, 120, 118), 3)
-    return finish(photo)
+    return finish(photo, light)
 
 
 def test_the_card_in_the_sleeve_tests_is_measured_without_one():
@@ -478,8 +548,11 @@ def test_check_centering_reports_a_refusal():
     assert text.startswith("No card found")
 
 
-def test_check_centering_falls_back_to_a_hand_outline_and_says_so():
-    # A dark back on a dark table: the card isn't found without help.
+def test_check_centering_falls_back_to_a_hand_outline_and_says_so(monkeypatch):
+    def not_found(image):
+        raise CannotMeasure("No card found")
+
+    monkeypatch.setattr("cards.centering.find_card", not_found)
     borders = (3.5, 2.7, 3.3, 3.8)
     card = draw_weak_back(borders)
     card = cv2.resize(card, (756, 1056), interpolation=cv2.INTER_AREA)

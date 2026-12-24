@@ -36,6 +36,7 @@ def check(photo_bytes):
             return Result(refusal=str(refusal))
         picture = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
         try:
+            image = centering.even_light(image)  # the picture keeps its own light
             corners = centering.find_card(image)
             draw_outline(picture, corners, LINE_WIDTH)
             found = centering.find_borders(centering.flatten(image, corners))

@@ -33,6 +33,7 @@ def annotate(photo_bytes, hand_outline=None):
     picture = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
     note = ""
     try:
+        image = centering.even_light(image)
         try:
             corners = centering.find_card(image)
         except centering.CannotMeasure:

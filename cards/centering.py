@@ -17,6 +17,12 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 # means the same thing whatever phone took the picture.
 WORK_WIDTH = 1200
 
+# Evening out the light, so the limits below mean the same in every photo.
+PAPER_LEVEL = 125  # brightness the paper is set to, out of 255
+PAPER_EDGE = 1 / 40  # strip along each edge of the photo taken as paper
+WASHED_OUT = 254  # a colour channel this high has lost its detail
+MAX_WASHED_OUT = 3.0  # percent of the photo that may be washed out
+
 # A real card is 63 by 88 mm. The flattened card has this many pixels per mm.
 CARD_WIDTH_MM = 63
 CARD_HEIGHT_MM = 88
@@ -128,7 +134,7 @@ def _shares(a, b):
 
 
 def measure(photo_bytes):
-    image = load_photo(photo_bytes)
+    image = even_light(load_photo(photo_bytes))
     corners = find_card(image)
     return find_borders(flatten(image, corners))
 
@@ -159,6 +165,31 @@ def load_photo(photo_bytes):
     return np.asarray(small)
 
 
+def even_light(image):
+    """Scale the photo so the paper has the same brightness every time.
+
+    Refuses a photo that's too bright, because what's washed out can't be
+    brought back. One colour channel is enough: on foil and off-white paper it
+    goes well before the others do, and shifts the edges the check looks for.
+    """
+    brightest = image.max(axis=2)
+    if 100 * np.mean(brightest >= WASHED_OUT) > MAX_WASHED_OUT:
+        raise CannotMeasure(
+            "This photo is too bright: parts of it are washed out. "
+            "Take it again with less light or a lower exposure."
+        )
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    edge = round(PAPER_EDGE * min(gray.shape))
+    strips = gray[:edge], gray[-edge:], gray[:, :edge], gray[:, -edge:]
+    # The middle of the four, so a dark table along one side doesn't count.
+    paper = np.median([np.median(strip) for strip in strips])
+    # On a dark table that isn't paper at all, brighten only as far as the
+    # card's own colours allow.
+    most = 255 / max(1, np.percentile(brightest, 100 - MAX_WASHED_OUT))
+    scale = min(PAPER_LEVEL / max(1, paper), most)
+    return cv2.convertScaleAbs(image, alpha=scale)
+
+
 def find_card(image):
     """Find the card's four corners in the photo.
 
@@ -166,8 +197,22 @@ def find_card(image):
     Returns a 4x2 float array: top left, top right, bottom right, bottom left,
     chosen so the card stands taller than wide.
     """
-    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
-    edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), *EDGE_LIMITS)
+    try:
+        return _find_card(image, cv2.cvtColor(image, cv2.COLOR_RGB2GRAY))
+    except CannotMeasure as refusal:
+        # Try again with the colours: a yellow border is about as bright as white
+        # paper, but far less blue. They come second because they also pick up
+        # more of the paper's grain.
+        try:
+            return _find_card(image, image)
+        except CannotMeasure:
+            raise refusal from None
+
+
+def _find_card(image, seen):
+    """Find the corners from the edges in seen: the photo, or its brightness."""
+    # Given colours, Canny uses whichever changes most at each point.
+    edges = cv2.Canny(cv2.GaussianBlur(seen, (5, 5), 0), *EDGE_LIMITS)
     rough = _rough_corners(edges)
     # lines[i] runs from corner i to the next, so corner i is where it crosses
     # the line before it.
@@ -471,7 +516,10 @@ def _border_steps(strip):
         centre = (start + end) // 2
         left[max(0, start - 2 * tolerance) : end + 2 * tolerance + 1] = 0
         depth = np.median([_peak(piece, centre, tolerance) for piece in steps])
-        found.append(Step(float(depth) / PX_PER_MM, float(strength)))
+        depth = float(depth) / PX_PER_MM
+        # The tolerance also lets in steps just outside the range: the card's edge.
+        if depth >= BORDER_RANGE_MM[0]:
+            found.append(Step(depth, float(strength)))
     return sorted(found, key=lambda step: step.depth)
 
 

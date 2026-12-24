@@ -280,3 +280,61 @@ or printed edge weren't tried.
   looks at brightness, so a synthetic yellow border on light grey paper was
   refused, though the colours are easy to tell apart.
 - **Dark or blurred photos are mostly refused,** as before.
+
+## 2026-12-24: the same brightness for every photo
+
+Building cards only. Before looking for the card, the check now scales each photo
+so its paper is at 125 out of 255. It reads the paper from a strip along each edge
+of the photo and takes the middle of the four, so a dark table along one side
+doesn't count. In the 14 original photos the paper runs from about 105 to 160.
+
+To test it, each of the 14 front photos was made darker and brighter at full size,
+in software, and saved again as a JPEG. Errors are in points.
+
+| Brightness | Measured before | Average, largest error | Measured after | Average, largest error |
+|---|---|---|---|---|
+| 0.3 | 0 | none | 9 | 1.4, 3.6 |
+| 0.4 | 0 | none | 10 | 1.3, 3.6 |
+| 0.5 | 1 | 2.2, 3.8 | 10 | 1.3, 3.6 |
+| 0.6 | 3 | 1.7, 3.7 | 10 | 1.3, 3.7 |
+| 0.8 | 8 | 1.2, 3.7 | 10 | 1.2, 3.6 |
+| 1 (the original) | 10 | 1.2, 3.6 | 10 | 1.3, 3.7 |
+| 1.2 | 8 | 1.1, 2.9 | 10 | 1.2, 3.7 |
+| 1.4 | 7 | 1.1, 3.1 | 9 | 1.1, 3.7 |
+| 1.5 | 4 | 1.2, 3.3 | 10 | 1.1, 4.1 |
+| 1.6 | 4 | 3.5, 8.1 | 10 | 1.1, 3.8 |
+| 1.8 | 3 | 3.1, 7.9 | 7 | 1.1, 4.2 |
+| 2 | 1 | 2.5, 5.1 | 1 | 0.7, 0.7 |
+| 2.5 | 1 | 3.0, 5.2 | 0 | none |
+
+16 of the 20 ratios on the original photos are within 2 points, as before. The 3
+sleeved cards were refused at every brightness.
+
+**Too bright.** A photo is refused if more than 3% of it has *any* colour channel
+washed out (254 or more). Counting only pure white was too late: card 63 at twice
+the brightness was 5 points wrong with 0.03% pure white, but 7.6% by this rule.
+The original photos are all at 0.3% or less. 13 of the 14 copies at 2 times are
+refused this way, and all 14 at 2.5.
+
+**A second look in colour.** Setting bright paper to 125 also shrinks the
+difference in brightness between a yellow border and white paper, which hid the
+card's edge on synthetic cards. If no card is found from brightness, the check now
+tries once more with the colours. That fixes the yellow border noted as a limit
+above. Using the colours every time was less reliable, because they also pick up
+the paper's grain.
+
+**A bug fixed.** The border step could accept a line nearer the edge than the 0.5
+mm it starts from. On one synthetic card that made the ratio 50 points wrong.
+
+**Other checks.** The 36 turned, shrunk, blurred or relit photos of sleeved cards
+are still all refused. Of 400 synthetic sleeves, 388 are refused and 12 measured,
+at most 3.5 points off.
+
+### Known limits
+
+- The copies were made in software. A phone in dim or strong light also changes
+  noise, contrast and colour, which this doesn't test.
+- Raising the contrast of card 52's photo, not just its brightness, still puts it
+  7.7 points off.
+- A plain silver border on white paper, with no shadow beside it, is refused.
+- The paper level, the 3% and the second look were chosen on these same photos.
