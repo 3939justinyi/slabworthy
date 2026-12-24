@@ -2,7 +2,7 @@
 
 import base64
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
@@ -23,6 +23,8 @@ class Result:
     found: centering.Centering | None = None
     refusal: str = ""  # why there's no measurement
     picture: str = ""  # the photo with lines on it, as a data: URI
+    # The card's four corners in the photo, when it was measured.
+    corners: np.ndarray | None = field(default=None, compare=False)
 
 
 def check(photo_bytes):
@@ -40,7 +42,7 @@ def check(photo_bytes):
         except centering.CannotMeasure as refusal:
             return Result(refusal=str(refusal), picture=_data_uri(picture))
         draw_borders(picture, found, corners, LINE_WIDTH)
-        return Result(found=found, picture=_data_uri(picture))
+        return Result(found=found, picture=_data_uri(picture), corners=corners)
 
 
 def draw_outline(picture, corners, width=1):

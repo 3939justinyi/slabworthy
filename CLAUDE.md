@@ -63,6 +63,10 @@ This is a portfolio project and the owner needs to be able to explain every file
   by hand from the scans, saved to `evaluation/measurements.csv`. It's the answer
   key for the accuracy test, so it must never use `cards/centering.py`.
   `measurements.py` beside it holds what gets recorded
+- `python manage.py evaluate_centering`: runs the building cards' front photos
+  through the upload page's code and compares the ratios with the hand
+  measurements, saved to `evaluation/results_build.csv`. Never pass
+  `--held-back`, or check a held-back photo any other way, until the owner says so
 - `evaluation/notes.md`: dated results of the centering check on real photos
 
 ## Deployment (Railway)
