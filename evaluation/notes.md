@@ -141,3 +141,35 @@ This shows how much the clicks vary, not how close they are to the truth.
 
 **For the accuracy test,** the 10 cards measured twice will use the average of
 both looks.
+
+## 2026-12-24: new evaluation cards
+
+23 of the 30 cards were lost. The test is now 29 cards, still fronts only: the
+seven left (36 to 42) and 22 new ones (43 to 65, without 51, which is the Zoroark
+used to build the check). The new fronts are on `pokemon-0012.jpg`, `0014`,
+`0016` and `0018`, six to a page.
+
+**Why the split was redrawn.** The old 15 and 15 was drawn from cards that are
+mostly gone. No test photo had been run through the check, so nothing had been
+tuned on either half.
+
+**Sleeved cards are counted separately.** 36 to 42 are in sleeves and the others
+aren't. The split draws them on their own (3 to build on and 4 held back, against
+11 and 11 of the others), and their accuracy is reported apart from the rest.
+
+**Photos.** `photos.csv` names each card's front and back photo, and which way the
+top of the card points in each. The photos stay out of git. All of them were
+taken in the same light.
+
+**No photo is turned first.** iPhones often save flat shots sideways, so the check
+gets each one the way it was saved: 7 fronts and 13 backs lie sideways, and the
+front of 42 and the back of 38 are upside down. Afterwards, `sides.py` matches the
+check's sides to the card's real ones.
+
+**Mostly one set.** 25 of the 29 cards are from the same set as the four cards
+used to build the check, so the result mostly describes that set.
+
+**Measurements.** The rows for the 23 lost cards are now in
+`measurements_lost.csv`. `measurements.csv` keeps those of 36 to 42, and the 22
+new cards are added to it, five of them measured twice. As before, a card
+measured twice is judged against the average of both looks.

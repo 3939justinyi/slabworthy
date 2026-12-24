@@ -51,12 +51,15 @@ This is a portfolio project and the owner needs to be able to explain every file
   the upload limits. Change the rules only here
 - `cards/photo_check.py`: measures one uploaded photo and draws the lines on
   it, all in memory
-- `evaluation/cards.csv`: the 30 physical cards for judging the centering check,
-  fronts only. `python manage.py split_evaluation_cards` splits them once, with
-  a fixed seed, into 15 for building and 15 held back (`evaluation/split.csv`).
-  Never tune on the held-back 15. `evaluation/notes.md` lists images that must
-  never be used for an accuracy number
-- `evaluation/measure_borders.py`: the window for measuring the 30 cards' borders
+- `evaluation/cards.csv`: the 29 physical cards for judging the centering check,
+  fronts only, with whether each is in a sleeve. `photos.csv` beside it names
+  their phone photos and which way each card's top points, and `sides.py` uses
+  that to match the check's sides to the real ones. `python manage.py split_evaluation_cards` splits them once,
+  with a fixed seed and sleeved cards drawn separately, into 14 for building and
+  15 held back (`evaluation/split.csv`). Never tune on the held-back 15.
+  `evaluation/notes.md` lists images that must never be used for an accuracy
+  number
+- `evaluation/measure_borders.py`: the window for measuring the cards' borders
   by hand from the scans, saved to `evaluation/measurements.csv`. It's the answer
   key for the accuracy test, so it must never use `cards/centering.py`.
   `measurements.py` beside it holds what gets recorded

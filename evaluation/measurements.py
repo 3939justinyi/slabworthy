@@ -12,7 +12,9 @@ from dataclasses import dataclass
 SIDES = ("left", "right", "top", "bottom")
 MM_PER_PX = 25.4 / 600  # the scans are 600 dpi
 MIN_BORDER_MM = 0.2  # anything less is a double click or the wrong order
-REPEATS = 10
+REPEATS = 5
+# Sleeved cards measured on 2026-12-23. The tool doesn't ask for them again.
+EARLIER = ("36", "37", "38", "39", "40", "41", "42")
 REPEAT_SEED = 20261223  # so the same cards come back after a restart
 # Each width is followed by where it came from, in pixels of the scan page: the
 # two clicks across the side (x for left and right, y for top and bottom) and
@@ -28,6 +30,10 @@ PAGES = {
     25: "pokemon-0007.jpg",
     31: "pokemon-0008.jpg",
     37: "pokemon-0010.jpg",
+    43: "pokemon-0012.jpg",
+    49: "pokemon-0014.jpg",
+    55: "pokemon-0016.jpg",
+    61: "pokemon-0018.jpg",
 }
 
 
@@ -56,9 +62,12 @@ class Session:
     """One card at a time: two clicks on each of its four sides."""
 
     def __init__(self, labels, path):
-        self.labels = labels
+        self.labels = [label for label in labels if label not in EARLIER]
         self.path = path
-        self.records = load(path)
+        records = load(path)
+        # Earlier rows are written back unchanged, and undo never reaches them.
+        self.earlier = [r for r in records if r.label in EARLIER]
+        self.records = [r for r in records if r.label not in EARLIER]
         self.clicks = []  # this card's, an edge and an inner edge for each side
         self.task = self._next_task()  # (label, round), or None when finished
 
@@ -148,7 +157,7 @@ class Session:
         with open(temporary, "w", newline="") as file:
             writer = csv.writer(file, lineterminator="\n")
             writer.writerow(FIELDS)
-            for record in self.records:
+            for record in [*self.earlier, *self.records]:
                 writer.writerow([record.label, record.round, *_cells(record.clicks)])
         os.replace(temporary, self.path)
 

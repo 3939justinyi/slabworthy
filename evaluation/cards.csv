@@ -1,31 +1,30 @@
-label,tcgdex_id,note
-5,mee-016,"Basic Metal Energy, MEE 016"
-6,mee-013,"Basic Psychic Energy, MEE 013"
-9,30th-077,"Comfey, 30C 077/128"
-10,30th-003,"Volbeat, 30C 003/128"
-11,30th-097,"Deino, 30C 097/128"
-16,30th-118,"Eevee, 30C 118/128"
-19,base3-49,"Horsea, Fossil 49/62"
-20,,"Moltres (파이어), Korean CP5 005/036; no Korean TCGdex entry"
-21,,"Galarian Darmanitan (가라르 불비달마), Korean S7R 023/067; no Korean TCGdex entry"
-22,,"Simisage (야나키), Korean S7R 006/067; no Korean TCGdex entry"
-23,,"Eldegoss (백솜모카), Korean S6a 010/069; no Korean TCGdex entry"
-24,,"Sizzlipede (태우지네), Korean S7R 016/067; no Korean TCGdex entry"
-25,SV7a-055,"ぼうがいレター, Japanese SV7a 055/064"
-26,me06-071,"Zarude, DLR 071/103"
-27,sv08.5-084,"Lopunny, PRE 084/131"
-28,me06-035,"Thundurus, DLR 035/103"
-29,sv08.5-120,"Professor Sada’s Vitality, PRE 120/131"
-30,me06-102,"Tate & Liza’s Training, DLR 102/103"
-31,me06-010,"Wimpod, DLR 010/103"
-32,me06-064,"Purrloin, DLR 064/103"
-33,me06-040,"Wattrel, DLR 040/103"
-34,me06-077,"Tauros, DLR 077/103"
-35,,"Kommo-o GX (짜랑고우거 GX), Korean SM2K 041/050; no Korean TCGdex entry"
-36,30th-136,"Drifloon, 30C 136/128"
-37,30th-054,"Pikachu ex, 30C 054/128"
-38,30th-133,"Zapdos, 30C 133/128"
-39,30th-145,"Hisuian Zorua, 30C 145/128"
-40,30th-144,"Meowth, 30C 144/128"
-41,30th-137,"Chandelure, 30C 137/128"
-42,me06-116,"Altaria, DLR 116/103"
+label,tcgdex_id,note,sleeve
+36,30th-136,"Drifloon, 30C 136/128",yes
+37,30th-054,"Pikachu ex, 30C 054/128",yes
+38,30th-133,"Zapdos, 30C 133/128",yes
+39,30th-145,"Hisuian Zorua, 30C 145/128",yes
+40,30th-144,"Meowth, 30C 144/128",yes
+41,30th-137,"Chandelure, 30C 137/128",yes
+42,me06-116,"Altaria, DLR 116/103",yes
+43,30th-062,"Miraidon, 30C 062/128",no
+44,30th-073,"Drifloon, 30C 073/128",no
+45,30th-058,"Toxel, 30C 058/128",no
+46,sv08.5-025,"Glaceon, PRE 025/131",no
+47,sv08.5-013,"Flareon, PRE 013/131",no
+48,sv08.5-040,"Sylveon, PRE 040/131",no
+49,30th-100,"Yveltal, 30C 100/128",no
+50,30th-016,"Slowpoke, 30C 016/128",no
+52,30th-078,"Cosmog, 30C 078/128",no
+53,30th-019,"Kyogre, 30C 019/128",no
+54,30th-059,"Toxtricity, 30C 059/128",no
+55,30th-088,"Nidorina, 30C 088/128",no
+56,30th-006,"Cherubi, 30C 006/128",no
+57,30th-080,"Lunala, 30C 080/128",no
+58,30th-095,"Zorua, 30C 095/128",no
+59,30th-086,"Koraidon, 30C 086/128",no
+60,30th-124,"Minior, 30C 124/128",no
+61,30th-072,"Unown, 30C 072/128",no
+62,30th-107,"Zamazenta, 30C 107/128",no
+63,30th-004,"Illumise, 30C 004/128",no
+64,30th-001,"Exeggcute, 30C 001/128",no
+65,30th-067,"Marill, 30C 067/128",no

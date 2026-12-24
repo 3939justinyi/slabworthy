@@ -7,6 +7,7 @@ import pytest
 from django.conf import settings
 
 from evaluation.measurements import (
+    EARLIER,
     FIELDS,
     MM_PER_PX,
     SIDES,
@@ -18,6 +19,7 @@ from evaluation.measurements import (
 EVALUATION = settings.BASE_DIR / "evaluation"
 LABELS = [row["label"] for row in csv.DictReader(
     open(EVALUATION / "cards.csv", encoding="utf-8"))]
+NEW = [label for label in LABELS if label not in EARLIER]
 # Edge and inner edge for left, right, top, bottom: 60, 80, 70 and 90 pixels.
 CLICKS = (100, 160, 1600, 1520, 200, 270, 2300, 2210)
 
@@ -42,11 +44,11 @@ def saved(path):
 
 
 def test_cards_are_asked_for_in_number_order_on_the_right_pages(path):
-    assert Session(LABELS, path).task == ("5", 1)
-    pages = {5: "", 9: "-0001", 16: "-0002", 19: "-0006", 30: "-0007",
-             31: "-0008", 37: "-0010", 42: "-0010"}
+    assert Session(LABELS, path).task == ("43", 1)
+    pages = {36: "0008", 37: "0010", 42: "0010", 43: "0012", 48: "0012",
+             49: "0014", 55: "0016", 61: "0018", 65: "0018"}
     for number, page in pages.items():
-        assert page_name(number) == f"pokemon{page or '-'}.jpg"
+        assert page_name(number) == f"pokemon-{page}.jpg"
 
 
 @pytest.mark.parametrize(
@@ -68,10 +70,10 @@ def test_eight_clicks_save_one_card_in_millimetres(path):
 
     [row] = saved(path)
     assert list(row) == FIELDS  # no ratios
-    assert (row["label"], row["round"]) == ("5", "1")
+    assert (row["label"], row["round"]) == ("43", "1")
     widths = [float(row[f"{side}_mm"]) for side in SIDES]
     assert widths == pytest.approx([2.540, 3.387, 2.963, 3.810], abs=0.001)
-    assert session.task == ("6", 1)
+    assert session.task == ("44", 1)
 
 
 def test_each_width_is_saved_with_the_clicks_it_came_from(path):
@@ -121,7 +123,7 @@ def test_undo_takes_back_one_click_even_after_the_card_is_saved(path):
 
     session.undo()
 
-    assert session.task == ("5", 1)
+    assert session.task == ("43", 1)
     assert [position for position, line in session.clicks] == list(CLICKS[:-1])
     assert (session.edge, session.line) == (CLICKS[-2], LINES[-1])
     assert saved(path) == []
@@ -131,11 +133,11 @@ def test_stopping_and_coming_back_carries_on_from_the_next_card(path):
     measure(Session(LABELS, path))
 
     session = Session(LABELS, path)
-    assert session.task == ("6", 1)
+    assert session.task == ("44", 1)
 
     # The saved clicks mean undo still takes back just one.
     session.undo()
-    assert session.task == ("5", 1)
+    assert session.task == ("43", 1)
     assert len(session.clicks) == 7
     assert (session.edge, session.line) == (CLICKS[-2], LINES[-1])
     assert saved(path) == []
@@ -146,25 +148,26 @@ def test_skipped_cards_are_recorded_and_can_be_done_later(path):
     session.skip()
 
     assert saved(path)[0]["left_mm"] == ""
-    assert Session(LABELS, path).task == ("6", 1)
-    assert session.skipped == ["5"]
+    assert Session(LABELS, path).task == ("44", 1)
+    assert session.skipped == ["43"]
 
     session.retry_skipped()
-    assert session.task == ("5", 1)
+    assert session.task == ("43", 1)
     assert saved(path) == []
 
 
-def test_ten_measured_cards_come_round_again_at_the_end(path):
+def test_five_new_cards_come_round_again_at_the_end(path):
     session = Session(LABELS, path)
     session.skip()
-    for _ in LABELS[1:]:
+    for _ in NEW[1:]:
         measure(session)
 
     repeats = session.repeat_labels()
-    assert len(set(repeats)) == 10
-    assert "5" not in repeats  # skipped, so there's nothing to compare
-    assert repeats != [label for label in LABELS if label in repeats]  # shuffled
+    assert len(set(repeats)) == 5
+    assert set(repeats) <= set(NEW[1:])  # not the skipped one or an earlier one
+    assert repeats != sorted(repeats, key=int)  # shuffled
     assert session.task == (repeats[0], 2)
+    assert session.progress() == (1, 5)
     assert Session(LABELS, path).repeat_labels() == repeats
 
     for _ in repeats:
@@ -173,7 +176,36 @@ def test_ten_measured_cards_come_round_again_at_the_end(path):
     assert session.task is None
     rows = saved(path)
     assert [row["label"] for row in rows if row["round"] == "2"] == repeats
-    assert len(rows) == 40
+    assert len(rows) == 27
+
+
+def test_earlier_measurements_are_neither_asked_for_nor_touched(path):
+    lines = (EVALUATION / "measurements.csv").read_text().splitlines(keepends=True)
+    earlier = "".join(
+        line for line in lines if line.split(",")[0] in ("label", *EARLIER)
+    )
+    path.write_text(earlier)
+
+    session = Session(LABELS, path)
+    assert session.task == ("43", 1)
+    assert session.progress() == (1, 22)
+    session.undo()  # there's nothing of this sitting's to take back
+    assert path.read_text() == earlier
+
+    measure(session)
+    assert path.read_text().startswith(earlier)
+    for _ in range(20):
+        session.undo()
+    assert path.read_text() == earlier
+
+
+def test_lost_cards_keep_their_measurements_in_their_own_file():
+    current = saved(EVALUATION / "measurements.csv")
+    lost = saved(EVALUATION / "measurements_lost.csv")
+
+    assert {row["label"] for row in current} <= set(LABELS)
+    assert len({row["label"] for row in lost}) == 23
+    assert not {row["label"] for row in lost} & set(LABELS)
 
 
 def test_every_card_has_a_position_on_its_page():

@@ -2,8 +2,8 @@
 
     python evaluation/measure_borders.py
 
-It zooms in on the middle of each side of each card in cards.csv and draws a
-line across it: click the card's edge, then the inner edge of the border. Widths
+It zooms in on the middle of each side of each card in cards.csv still to be
+measured and draws a line across it: click the card's edge, then the inner edge of the border. Widths
 and click positions go to measurements.csv after every card. It shows no widths or ratios, and uses
 nothing from cards/centering.py.
 """
@@ -32,8 +32,6 @@ INSET = 47  # the view is centred this far inside the edge: 2 mm
 # Sides where art covers the inner edge at the middle. The line starts this many
 # scan pixels along instead: down for left and right, rightwards for top.
 CLEAR_SPOTS = {
-    ("29", "top"): 50,
-    ("35", "left"): 40,
     ("36", "right"): -90,
     ("37", "right"): -110,
     ("39", "right"): -30,

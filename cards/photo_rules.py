@@ -5,6 +5,7 @@ PHOTO_RULES = (
     "Take the card out of its sleeve if you can.",
     "Lay the card on plain white paper.",
     "Shoot from straight above.",
+    "Zoom to 2x so the card fills about half the photo.",
     "Keep the card upright in the photo, with its top at the top.",
     "Use soft, even light.",
     "Avoid glare and shadows.",
