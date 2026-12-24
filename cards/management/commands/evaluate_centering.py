@@ -1,10 +1,12 @@
 """Test the centering check against the hand measurements.
 
-Each front photo goes through the upload page's own code, exactly as it was
-saved, and the check's ratios are compared with the hand-measured ones. Only the
-building cards in evaluation/split.csv run, unless --held-back is given. The
-table goes to evaluation/results_build.csv, and the pictures with lines on them
-to centering_debug/evaluation/.
+Each photo of one side, the fronts unless --side back, goes through the upload
+page's own code, exactly as it was saved, and the check's ratios are compared
+with the hand-measured ones. Only the building cards in evaluation/split.csv
+run, unless --held-back is given. The table goes to evaluation/results_build.csv
+or results_back_build.csv, and the pictures with lines on them to
+centering_debug/evaluation/. Sleeved cards' backs are left out: they weren't
+measured, and the check refuses them.
 """
 
 import base64
@@ -31,6 +33,9 @@ COLUMNS = ["label", "sleeve"]
 for axis in AXES:
     COLUMNS += [f"app_{axis}", f"my_{axis}", f"{axis}_off"]
 COLUMNS += ["problem"]
+# Where each side's hand measurements are, and what its results file is called.
+MEASUREMENTS = {"front": "measurements.csv", "back": "measurements_back.csv"}
+RESULTS = {"front": "results_{}.csv", "back": "results_back_{}.csv"}
 
 
 @dataclass
@@ -100,8 +105,8 @@ def judge(outcome, result, card_top):
     return outcome
 
 
-def save_picture(label, result):
-    path = PICTURES / f"{label}_front.jpg"
+def save_picture(label, side, result):
+    path = PICTURES / f"{label}_{side}.jpg"
     path.unlink(missing_ok=True)  # don't leave an earlier run's picture
     if result.picture:
         path.write_bytes(base64.b64decode(result.picture.split(",", 1)[1]))
@@ -163,6 +168,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
+            "--side",
+            choices=("front", "back"),
+            default="front",
+            help="which side of the cards to test",
+        )
+        parser.add_argument(
             "--photos", type=Path, default=PHOTOS, help="the folder of phone photos"
         )
         parser.add_argument(
@@ -171,18 +182,25 @@ class Command(BaseCommand):
             help="run the held back cards instead of the building cards",
         )
 
-    def handle(self, *args, photos, held_back, **options):
+    def handle(self, *args, photos, held_back, side, **options):
         group = "held_back" if held_back else "build"
         labels = cards_in(group)
         # Only these cards' files are ever opened.
         names = {r["label"]: r for r in read_csv(EVALUATION / "photos.csv")}
         sleeves = {r["label"]: r["sleeve"] for r in read_csv(EVALUATION / "cards.csv")}
-        measurements = read_csv(EVALUATION / "measurements.csv")
+        left_out = []
+        if side == "back":
+            left_out = [label for label in labels if sleeves[label] == "yes"]
+            labels = [label for label in labels if label not in left_out]
+        measurements_path = EVALUATION / MEASUREMENTS[side]
+        if not measurements_path.is_file():
+            raise CommandError(f"No hand measurements yet: {measurements_path}.")
+        measurements = read_csv(measurements_path)
         mine = {label: hand_widths(label, measurements) for label in labels}
         missing = [
-            names[label]["front"]
+            names[label][side]
             for label in labels
-            if not (photos / names[label]["front"]).is_file()
+            if not (photos / names[label][side]).is_file()
         ]
         if missing:
             raise CommandError(f"Not in {photos}: {', '.join(missing)}.")
@@ -190,20 +208,24 @@ class Command(BaseCommand):
         PICTURES.mkdir(parents=True, exist_ok=True)
         outcomes = []
         for label in labels:
-            name = names[label]["front"]
+            name = names[label][side]
             result = upload(name, (photos / name).read_bytes())
-            save_picture(label, result)
+            save_picture(label, side, result)
             outcome = Outcome(label, sleeves[label] == "yes", mine[label])
-            outcomes.append(judge(outcome, result, names[label]["front_top"]))
+            outcomes.append(judge(outcome, result, names[label][f"{side}_top"]))
 
-        table = EVALUATION / f"results_{group}.csv"
+        table = EVALUATION / RESULTS[side].format(group)
         write_table(table, outcomes)
         for line in table_lines(outcomes):
             self.stdout.write(line)
         self.stdout.write("")
         for name, sleeved in (("Not sleeved", False), ("Sleeved", True)):
+            if sleeved and side == "back":
+                continue
             for line in summary_lines(
                 name, [o for o in outcomes if o.sleeved == sleeved]
             ):
                 self.stdout.write(line)
+        if left_out:
+            self.stdout.write(f"Sleeved, backs not tested: {', '.join(left_out)}")
         self.stdout.write(f"\nTable: {table}\nPictures: {PICTURES}")

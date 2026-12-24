@@ -7,6 +7,7 @@ import pytest
 from django.conf import settings
 
 from evaluation.measurements import (
+    BACK_PAGES,
     EARLIER,
     FIELDS,
     MM_PER_PX,
@@ -218,6 +219,25 @@ def test_every_card_has_a_position_on_its_page():
             int(box[k]) for k in ("left", "top", "right", "bottom")
         )
         # A card is 63 by 88 mm, about 1490 by 2080 pixels at 600 dpi.
+        assert 1420 < right - left < 1620
+        assert 2000 < bottom - top < 2200
+
+
+def test_backs_are_on_their_own_pages():
+    pages = {43: "0013", 48: "0013", 49: "0015", 55: "0017", 61: "0019", 65: "0019"}
+    for number, page in pages.items():
+        assert page_name(number, BACK_PAGES) == f"pokemon-{page}.jpg"
+
+
+def test_every_unsleeved_back_has_a_position_on_its_page():
+    with open(EVALUATION / "card_boxes_back.csv", newline="") as file:
+        boxes = {row["label"]: row for row in csv.DictReader(file)}
+
+    assert list(boxes) == NEW  # not the sleeved cards, 36 to 42
+    for box in boxes.values():
+        left, top, right, bottom = (
+            int(box[k]) for k in ("left", "top", "right", "bottom")
+        )
         assert 1420 < right - left < 1620
         assert 2000 < bottom - top < 2200
 

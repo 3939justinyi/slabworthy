@@ -37,10 +37,14 @@ def write(path, header, rows):
         writer.writerows(rows)
 
 
-def card(label, photo, group="build", sleeve="no", top="up", looks=(BORDERS,)):
+def card(
+    label, photo, group="build", sleeve="no", top="up", looks=(BORDERS,),
+    back=None, back_top="up", back_looks=(),
+):  # fmt: skip
     return {
         "label": label, "photo": photo, "group": group,
         "sleeve": sleeve, "top": top, "looks": looks,
+        "back": back, "back_top": back_top, "back_looks": back_looks,
     }  # fmt: skip
 
 
@@ -53,11 +57,15 @@ def evaluate(tmp_path, monkeypatch):
     monkeypatch.setattr(command, "EVALUATION", folder)
     monkeypatch.setattr(command, "PICTURES", tmp_path / "pictures")
 
-    def run(*cards):
+    def run(*cards, **options):
         write(
             folder / "photos.csv",
             ["label", "front", "back", "front_top", "back_top"],
-            [[c["label"], f"{c['label']}.jpg", "", c["top"], "up"] for c in cards],
+            [
+                [c["label"], f"{c['label']}.jpg", f"{c['label']}b.jpg",
+                 c["top"], c["back_top"]]
+                for c in cards
+            ],  # fmt: skip
         )
         write(
             folder / "cards.csv",
@@ -69,28 +77,34 @@ def evaluate(tmp_path, monkeypatch):
             ["label", "group"],
             [[c["label"], c["group"]] for c in cards],
         )
-        write(
-            folder / "measurements.csv",
-            ["label", "round", "left_mm", "right_mm", "top_mm", "bottom_mm"],
-            [
-                [c["label"], number, *widths]
-                for c in cards
-                for number, widths in enumerate(c["looks"], 1)
-            ],
-        )
+        for name, key in (
+            ("measurements.csv", "looks"),
+            ("measurements_back.csv", "back_looks"),
+        ):
+            write(
+                folder / name,
+                ["label", "round", "left_mm", "right_mm", "top_mm", "bottom_mm"],
+                [
+                    [c["label"], number, *widths]
+                    for c in cards
+                    for number, widths in enumerate(c[key], 1)
+                ],
+            )
         for c in cards:
             if c["photo"]:
                 (photos / f"{c['label']}.jpg").write_bytes(c["photo"])
+            if c["back"]:
+                (photos / f"{c['label']}b.jpg").write_bytes(c["back"])
         out = io.StringIO()
-        call_command("evaluate_centering", photos=photos, stdout=out)
+        call_command("evaluate_centering", photos=photos, stdout=out, **options)
         return out.getvalue()
 
     run.folder, run.pictures = folder, tmp_path / "pictures"
     return run
 
 
-def table(evaluate):
-    with open(evaluate.folder / "results_build.csv", newline="") as file:
+def table(evaluate, name="results_build.csv"):
+    with open(evaluate.folder / name, newline="") as file:
         return {row["label"]: row for row in csv.DictReader(file)}
 
 
@@ -107,6 +121,45 @@ def test_the_sides_match_however_the_card_lay(evaluate, top, angle):
     assert row["my_top_bottom"] == "58.3 / 41.7"
     assert float(row["left_right_off"]) <= 1
     assert float(row["top_bottom_off"]) <= 1
+
+
+def test_backs_use_their_own_photos_tops_measurements_and_table(evaluate):
+    # No front photos or front measurements, so reading either would fail.
+    back = card(
+        "1", None, looks=(), back=card_photo("right"), back_top="right",
+        back_looks=(BORDERS,),
+    )  # fmt: skip
+
+    output = evaluate(back, side="back")
+
+    row = table(evaluate, "results_back_build.csv")["1"]
+    assert row["my_left_right"] == "33.3 / 66.7"
+    assert float(row["left_right_off"]) <= 1
+    assert float(row["top_bottom_off"]) <= 1
+    assert [p.name for p in evaluate.pictures.iterdir()] == ["1_back.jpg"]
+    assert not (evaluate.folder / "results_build.csv").exists()
+    assert "Sleeved" not in output
+
+
+def test_sleeved_and_held_back_backs_are_never_opened(evaluate, upright):
+    # Cards 2 and 3 have no back photo or measurement, so using them would fail.
+    output = evaluate(
+        card("1", None, back=upright, back_looks=(BORDERS,)),
+        card("2", None, sleeve="yes"),
+        card("3", None, group="held_back"),
+        side="back",
+    )
+
+    assert list(table(evaluate, "results_back_build.csv")) == ["1"]
+    assert "Not sleeved (1 cards): 1 measured, 0 refused" in output
+    assert "Sleeved, backs not tested: 2" in output
+
+
+def test_backs_stop_until_they_have_been_measured(evaluate, upright, monkeypatch):
+    monkeypatch.setitem(command.MEASUREMENTS, "back", "not_there.csv")
+
+    with pytest.raises(CommandError, match="No hand measurements yet"):
+        evaluate(card("1", None, back=upright), side="back")
 
 
 def test_held_back_cards_are_never_opened(evaluate, upright):
@@ -126,6 +179,7 @@ def test_only_the_building_cards_run_unless_asked():
     options = parser.parse_args([])
 
     assert options.held_back is False
+    assert options.side == "front"
     assert options.photos.parts[-2:] == ("Pokemon", "Photos taken on Iphone")
 
 
@@ -183,12 +237,20 @@ def test_a_missing_photo_stops_before_anything_is_written(evaluate, upright):
     assert not (evaluate.folder / "results_build.csv").exists()
 
 
-def test_the_committed_table_holds_building_cards_only():
-    path = settings.BASE_DIR / "evaluation" / "results_build.csv"
-    if not path.exists():
-        pytest.skip("not run yet")
+def test_the_committed_tables_hold_building_cards_only():
+    folder = settings.BASE_DIR / "evaluation"
+    sleeved = {
+        row["label"]
+        for row in command.read_csv(folder / "cards.csv")
+        if row["sleeve"] == "yes"
+    }
+    build = command.cards_in("build")
+    expected = {
+        "results_build.csv": build,
+        "results_back_build.csv": [label for label in build if label not in sleeved],
+    }
 
-    with open(path, newline="") as file:
-        labels = [row["label"] for row in csv.DictReader(file)]
-
-    assert labels == command.cards_in("build")
+    for name, labels in expected.items():
+        if (folder / name).exists():  # the backs haven't been run yet
+            rows = command.read_csv(folder / name)
+            assert [row["label"] for row in rows] == labels, name

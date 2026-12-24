@@ -52,7 +52,7 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/photo_check.py`: measures one uploaded photo and draws the lines on
   it, all in memory
 - `evaluation/cards.csv`: the 29 physical cards for judging the centering check,
-  fronts only, with whether each is in a sleeve. `photos.csv` beside it names
+  with whether each is in a sleeve. Sleeved cards are tested on fronts only. `photos.csv` beside it names
   their phone photos and which way each card's top points, and `sides.py` uses
   that to match the check's sides to the real ones. `python manage.py split_evaluation_cards` splits them once,
   with a fixed seed and sleeved cards drawn separately, into 14 for building and
@@ -60,12 +60,14 @@ This is a portfolio project and the owner needs to be able to explain every file
   `evaluation/notes.md` lists images that must never be used for an accuracy
   number
 - `evaluation/measure_borders.py`: the window for measuring the cards' borders
-  by hand from the scans, saved to `evaluation/measurements.csv`. It's the answer
+  by hand from the scans, saved to `evaluation/measurements.csv`, or with
+  `--backs` to `evaluation/measurements_back.csv`. It's the answer
   key for the accuracy test, so it must never use `cards/centering.py`.
   `measurements.py` beside it holds what gets recorded
 - `python manage.py evaluate_centering`: runs the building cards' front photos
   through the upload page's code and compares the ratios with the hand
-  measurements, saved to `evaluation/results_build.csv`. Never pass
+  measurements, saved to `evaluation/results_build.csv`. `--side back` does the
+  unsleeved backs, saved to `evaluation/results_back_build.csv`. Never pass
   `--held-back`, or check a held-back photo any other way, until the owner says so
 - `evaluation/notes.md`: dated results of the centering check on real photos
 

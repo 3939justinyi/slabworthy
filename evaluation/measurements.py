@@ -13,7 +13,8 @@ SIDES = ("left", "right", "top", "bottom")
 MM_PER_PX = 25.4 / 600  # the scans are 600 dpi
 MIN_BORDER_MM = 0.2  # anything less is a double click or the wrong order
 REPEATS = 5
-# Sleeved cards measured on 2026-12-23. The tool doesn't ask for them again.
+# Sleeved cards, whose fronts were measured on 2026-12-23. The tool doesn't ask
+# for them again, or for their backs, which the check would refuse.
 EARLIER = ("36", "37", "38", "39", "40", "41", "42")
 REPEAT_SEED = 20261223  # so the same cards come back after a restart
 # Each width is followed by where it came from, in pixels of the scan page: the
@@ -35,10 +36,17 @@ PAGES = {
     55: "pokemon-0016.jpg",
     61: "pokemon-0018.jpg",
 }
+# The backs of the unsleeved cards, laid out the same way.
+BACK_PAGES = {
+    43: "pokemon-0013.jpg",
+    49: "pokemon-0015.jpg",
+    55: "pokemon-0017.jpg",
+    61: "pokemon-0019.jpg",
+}
 
 
-def page_name(number):
-    return PAGES[max(first for first in PAGES if first <= number)]
+def page_name(number, pages=PAGES):
+    return pages[max(first for first in pages if first <= number)]
 
 
 def border_mm(side, edge, inner):

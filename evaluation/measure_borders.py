@@ -1,11 +1,13 @@
 """Measure card borders by hand. The clicks are the accuracy test's answer key.
 
-    python evaluation/measure_borders.py
+    python evaluation/measure_borders.py            # fronts
+    python evaluation/measure_borders.py --backs
 
 It zooms in on the middle of each side of each card in cards.csv still to be
-measured and draws a line across it: click the card's edge, then the inner edge of the border. Widths
-and click positions go to measurements.csv after every card. It shows no widths or ratios, and uses
-nothing from cards/centering.py.
+measured and draws a line across it: click the card's edge, then the inner edge
+of the border. Widths and click positions go to measurements.csv after every
+card, or to measurements_back.csv for backs. It shows no widths or ratios, and
+uses nothing from cards/centering.py.
 """
 
 import argparse
@@ -13,9 +15,10 @@ import csv
 import sys
 import time
 import tkinter as tk
+from dataclasses import dataclass
 from pathlib import Path
 
-from measurements import PAGES, Session, page_name
+from measurements import BACK_PAGES, PAGES, Session, page_name
 from PIL import Image, ImageDraw, ImageTk
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +28,10 @@ RULES = (
     "If a card is in a sleeve, click the card's edge and not the sleeve's.",
     "If a line is printed inside the border, like on card 35, click past it, "
     "where the art starts.",
+)
+BACK_RULES = (
+    "The inner edge of a back is where the solid dark blue stops.",
+    RULES[0],  # the shadow above the top edge is on the backs' scans too
 )
 ZOOM = 4  # screen points for each scan pixel
 VIEW = 760  # points across the zoomed view: 190 scan pixels, or 8 mm
@@ -57,16 +64,34 @@ def read_csv(path):
         return {row["label"]: row for row in csv.DictReader(file)}
 
 
+@dataclass(frozen=True)
+class Side:
+    """What differs between measuring fronts and backs."""
+
+    name: str
+    pages: dict  # the first card number on each page of scans
+    boxes: str  # the file saying roughly where each card is on its page
+    out: str  # the file the measurements go to
+    rules: tuple
+
+
+FRONTS = Side("Card", PAGES, "card_boxes.csv", "measurements.csv", RULES)
+BACKS = Side(
+    "Back", BACK_PAGES, "card_boxes_back.csv", "measurements_back.csv", BACK_RULES
+)
+
+
 class App:
-    def __init__(self, root, scans, out):
+    def __init__(self, root, scans, out, card_side=FRONTS):
         self.root = root
         self.scans = scans
+        self.card_side = card_side
         cards = read_csv(HERE / "cards.csv")
         self.names = {label: row["note"].split(";")[0] for label, row in cards.items()}
         # Roughly where each card is on its page. Only used to aim the zoom.
         self.boxes = {
             label: [int(row[k]) for k in ("left", "top", "right", "bottom")]
-            for label, row in read_csv(HERE / "card_boxes.csv").items()
+            for label, row in read_csv(HERE / card_side.boxes).items()
         }
         self.session = Session(list(cards), out)
         self.pages = {}
@@ -115,7 +140,7 @@ class App:
         self.side = label(22, "bold")
         self.step = label(14)
         self.warning = label(13, "bold", "#b00020")
-        for rule in RULES:
+        for rule in self.card_side.rules:
             label(13).configure(text="• " + rule)
         label(11, colour="gray30").configure(
             text="Arrows slide along the side or nudge the view (Shift for bigger "
@@ -186,7 +211,7 @@ class App:
     # What's on screen
 
     def _page(self, number):
-        name = page_name(number)
+        name = page_name(number, self.card_side.pages)
         if name not in self.pages:
             with Image.open(self.scans / name) as image:
                 if round(image.info.get("dpi", (0, 0))[0]) != 600:
@@ -247,7 +272,9 @@ class App:
 
         number, total = self.session.progress()
         again = "Second look · " if this_round == 2 else ""
-        self.title.configure(text=f"{again}Card {label} · {number} of {total}")
+        self.title.configure(
+            text=f"{again}{self.card_side.name} {label} · {number} of {total}"
+        )
         self.name.configure(text=self.names[label])
         self.side.configure(text=f"{side.upper()} side")
         self.step.configure(
@@ -292,16 +319,27 @@ class App:
         self.overview.configure(image="")
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--backs", action="store_true", help="measure the backs")
     parser.add_argument("--scans", type=Path, default=Path.home() / "Desktop/Pokemon")
-    parser.add_argument("--out", type=Path, default=HERE / "measurements.csv")
-    args = parser.parse_args()
-    missing = [n for n in PAGES.values() if not (args.scans / n).is_file()]
+    parser.add_argument("--out", type=Path, help="where the measurements go")
+    args = parser.parse_args(argv)
+    args.card_side = BACKS if args.backs else FRONTS
+    args.out = args.out or HERE / args.card_side.out
+    if args.backs and args.out.resolve() == HERE / FRONTS.out:
+        parser.error(f"{FRONTS.out} holds the fronts. Save the backs elsewhere.")
+    return args
+
+
+def main():
+    args = parse_args()
+    pages = args.card_side.pages.values()
+    missing = [n for n in pages if not (args.scans / n).is_file()]
     if missing:
         sys.exit(f"Can't find {', '.join(missing)} in {args.scans}.")
     root = tk.Tk()
-    App(root, args.scans, args.out)
+    App(root, args.scans, args.out, args.card_side)
     root.lift()
     root.focus_force()
     root.mainloop()
