@@ -173,3 +173,14 @@ used to build the check, so the result mostly describes that set.
 `measurements_lost.csv`. `measurements.csv` keeps those of 36 to 42, and the 22
 new cards are added to it, five of them measured twice. As before, a card
 measured twice is judged against the average of both looks.
+
+## 2026-12-24: measuring the new cards
+
+The 22 new fronts were measured the same way as before, and five of them came
+round again (45, 60, 61, 64 and 65).
+
+**Card size.** From the edge clicks, the 29 cards average 63.02 by 87.93 mm.
+
+**Second looks.** Nine cards have been measured twice: four on 2026-12-23 and
+five now. Over their 18 ratios, the second look differs from the first by 0.3
+points on average and 1.3 at most (card 61, left to right).
