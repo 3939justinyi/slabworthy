@@ -11,6 +11,8 @@ from cards.centering import (
     FLAT_HEIGHT,
     FLAT_WIDTH,
     CannotMeasure,
+    Step,
+    _choose_pair,
     find_borders,
     measure,
 )
@@ -266,12 +268,51 @@ def test_measures_cards_far_off_center(draw, borders_mm):
     assert_ratios(centering, borders_mm)
 
 
-@pytest.mark.parametrize("draw", [draw_yellow_front, draw_foil_front])
-def test_says_a_card_with_no_visible_border_on_one_side_is_off_center(draw):
+@pytest.mark.parametrize(
+    "draw, reason",
+    [
+        (draw_yellow_front, "far off center: the right border"),
+        # The left side's only line is the picture's edge, so it isn't missing.
+        (draw_foil_front, "no two lines fit together"),
+    ],
+)
+def test_refuses_a_card_with_no_visible_border_on_one_side(draw, reason):
     card = draw((0.1, 5.4, 2.8, 2.6), seed=0)
 
-    with pytest.raises(CannotMeasure, match="far off center: the right border"):
+    with pytest.raises(CannotMeasure, match=reason):
         measure_on_white(card, seed=0)
+
+
+def choose(left, right):
+    """Choose from (depth in mm, strength) steps on two opposite sides."""
+    steps = {"left": [Step(*s) for s in left], "right": [Step(*s) for s in right]}
+    return _choose_pair("left", "right", steps)
+
+
+def test_the_cards_own_edge_isnt_taken_for_a_thin_border():
+    # 0.5 and 4.2 add up to enough, but 4.2 isn't wide enough to explain 0.5.
+    with pytest.raises(CannotMeasure, match="Couldn't find the left border"):
+        choose([(0.5, 20)], [(4.2, 20)])
+
+
+def test_a_thin_border_is_believed_beside_a_wide_one():
+    assert choose([(0.6, 20)], [(5.4, 20)]) == (0.6, 5.4)
+
+
+def test_a_much_fainter_pair_further_in_is_ignored():
+    assert choose([(2.2, 21)], [(2.8, 23), (4.6, 10)]) == (2.2, 2.8)
+
+
+@pytest.mark.parametrize(
+    "right",
+    [
+        pytest.param([(2.8, 23), (4.6, 18)], id="nearly-as-strong"),
+        pytest.param([(2.8, 6), (4.6, 23)], id="faint-but-outside"),
+    ],
+)
+def test_refuses_when_another_pair_could_be_the_borders(right):
+    with pytest.raises(CannotMeasure, match="more than one pair fits"):
+        choose([(2.2, 23)], right)
 
 
 @pytest.mark.parametrize("glitter", [50, 100, 150, 200, 250])
@@ -351,7 +392,7 @@ def test_refuses_when_a_border_cant_be_found():
 
 
 def test_refuses_full_art():
-    with pytest.raises(CannotMeasure, match="Couldn't find the .* border"):
+    with pytest.raises(CannotMeasure, match="Couldn't .* border"):
         measure(photograph(draw_full_art(), angle=-7))
 
 

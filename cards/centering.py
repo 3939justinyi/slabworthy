@@ -50,13 +50,18 @@ DEPTH_TOLERANCE_MM = 0.17  # how far the pieces' steps may wander from each othe
 AGREEMENT = 75  # percent of the pieces that must show the step
 MIN_STEP = 3.0  # colour difference (CIE delta E); about the least an eye notices
 STAND_OUT = 6.0  # times stronger than the side's typical colour variation
-QUIET_BORDER = 8.0  # times stronger than any step in the border outside it
 
-# What two opposite borders can add up to. Real pairs measured 5.0 to 7.2, so a
-# pair outside this range has a wrong border in it. A thin border is only
-# believed if the one opposite is wide enough to make up the difference.
+# Choosing between steps. A side can show several: the card's own edge, small
+# print and the picture's frame as well as the border. Two opposite borders add
+# up to 5.0 to 7.2 mm on real cards, so a pair outside this range has a wrong
+# step in it.
 PAIR_RANGE_MM = (4.5, 7.5)
+# The card's own edge shows as a step this near the edge. It is only believed to
+# be a thin border if the one opposite is wide enough to explain it.
+THIN_BORDER_MM = 1.0
 WIDE_BORDER_MM = 4.5  # at least 60/40 even on the widest pair
+RIVAL = 0.6  # another pair at least this share as strong makes it a guess
+SAME_RATIO = 2.0  # points; pairs nearer than this give the same answer
 
 
 class CannotMeasure(Exception):
@@ -89,6 +94,14 @@ class Centering:
     @property
     def top_to_bottom(self):
         return _shares(self.top, self.bottom)
+
+
+@dataclass(frozen=True)
+class Step:
+    """A colour change that runs along a whole side: maybe the border's edge."""
+
+    depth: float  # mm from the card's edge
+    strength: float  # colour difference (CIE delta E)
 
 
 def _larger_share(a, b):
@@ -238,36 +251,80 @@ def find_borders(flat):
         "top": lab.transpose(1, 0, 2),
         "bottom": lab.transpose(1, 0, 2)[:, ::-1],
     }
-    widths = {name: _border_width(strip) for name, strip in sides.items()}
-    _check_pair("left", "right", widths)
-    _check_pair("top", "bottom", widths)
-    return Centering(**widths)
+    steps = {name: _border_steps(strip) for name, strip in sides.items()}
+    left, right = _choose_pair("left", "right", steps)
+    top, bottom = _choose_pair("top", "bottom", steps)
+    return Centering(left, right, top, bottom)
 
 
-def _check_pair(a, b, widths):
-    """Refuse a pair with a border missing, or that can't be two real borders."""
-    known = {name: widths[name] or 0 for name in (a, b)}
-    thin, wide = sorted(known, key=known.get)
-    total = known[thin] + known[wide]
-    if known[thin] and PAIR_RANGE_MM[0] <= total <= PAIR_RANGE_MM[1]:
-        return
-    if known[wide] >= WIDE_BORDER_MM:
-        raise CannotMeasure(
-            f"This card looks far off center: the {wide} border is about "
-            f"{known[wide]:.1f} mm and the {thin} one is too thin to measure."
+def _choose_pair(a, b, steps):
+    """The widths of two opposite borders, chosen together.
+
+    Of the pairs that could be two real borders, take the one whose weaker step
+    is strongest. Refuse if there's none, or if a different one is nearly as
+    strong. A different pair lying outside it counts however faint it is: the
+    picture's edge is often stronger than the border's, but always further in.
+    """
+    pairs = [(p, q) for p in steps[a] for q in steps[b] if _could_be_borders(p, q)]
+    if not pairs:
+        raise CannotMeasure(_why_no_pair(a, b, steps))
+
+    def strength(pair):
+        return min(step.strength for step in pair)
+
+    def share(pair):
+        return 100 * pair[0].depth / (pair[0].depth + pair[1].depth)
+
+    best = max(pairs, key=strength)
+    for pair in pairs:
+        if abs(share(pair) - share(best)) <= SAME_RATIO:
+            continue
+        outside = all(p.depth <= q.depth for p, q in zip(pair, best))
+        if outside or strength(pair) >= RIVAL * strength(best):
+            raise CannotMeasure(
+                f"Couldn't tell which lines are the {a} and {b} borders: "
+                "more than one pair fits."
+            )
+    return best[0].depth, best[1].depth
+
+
+def _could_be_borders(p, q):
+    thin, wide = sorted((p.depth, q.depth))
+    if thin < THIN_BORDER_MM and wide < WIDE_BORDER_MM:
+        return False
+    return PAIR_RANGE_MM[0] <= thin + wide <= PAIR_RANGE_MM[1]
+
+
+def _why_no_pair(a, b, steps):
+    # Each side's strongest step, leaving out what is probably the card's edge.
+    inner = {
+        name: max(
+            (step for step in steps[name] if step.depth >= THIN_BORDER_MM),
+            key=lambda step: step.strength,
+            default=None,
         )
-    raise CannotMeasure(f"Couldn't find the {thin} border.")
+        for name in (a, b)
+    }
+    missing = [name for name in (a, b) if inner[name] is None]
+    if not missing:
+        return f"Couldn't find the {a} and {b} borders: no two lines fit together."
+    thin = missing[0]
+    wide = b if thin == a else a
+    if inner[wide] and inner[wide].depth >= WIDE_BORDER_MM:
+        return (
+            f"This card looks far off center: the {wide} border is about "
+            f"{inner[wide].depth:.1f} mm and the {thin} one is too thin to measure."
+        )
+    return f"Couldn't find the {thin} border."
 
 
-def _border_width(strip):
-    """Depth in mm of the outermost colour step that runs along the whole side.
+def _border_steps(strip):
+    """Every colour step that runs along the whole side, outermost first.
 
     The border's inner edge is a straight line, so every piece of the side
-    changes colour at nearly the same depth. Glare, print and artwork don't.
+    changes colour at nearly the same depth. Glare and artwork mostly don't.
     Comparing colours only across the step means it doesn't matter if the
     border's colour drifts along the side, as foil does.
-
-    Returns None if no step stands out.
     """
     rows = len(strip)
     window = _px(STEP_WINDOW_MM)
@@ -296,20 +353,20 @@ def _border_width(strip):
     shared = np.percentile(nearby, 100 - AGREEMENT, axis=0)[: deepest + 1]
     typical = np.median(np.percentile(steps, 100 - AGREEMENT, axis=0)[nearest:])
     limit = max(MIN_STEP, STAND_OUT * typical)
-    found = nearest + np.flatnonzero(shared[nearest:] >= limit)
-    if not len(found):
-        return None
 
-    # The tolerance makes one step show at several depths; take the middle one.
-    run = found[found <= found[0] + 2 * tolerance]
-    centre = int(np.median(run))
-
-    # If the foil outside this step is nearly as uneven, this may be glare, or
-    # the picture's edge with the real border edge lost in the glare before it.
-    outside = shared[nearest : centre - 2 * tolerance - 1]
-    if len(outside) and shared[centre] < QUIET_BORDER * outside.max():
-        return None
-    return np.median([_peak(piece, centre, tolerance) for piece in steps]) / PX_PER_MM
+    # Take the strongest step, clear the depths it covers, and look again.
+    left = np.where(np.arange(len(shared)) < nearest, 0, shared)
+    found = []
+    while (strength := left.max()) >= limit:
+        # The tolerance makes one step show at several depths; take the middle.
+        start = end = int(np.argmax(left))
+        while end + 1 < len(left) and left[end + 1] == strength:
+            end += 1
+        centre = (start + end) // 2
+        left[max(0, start - 2 * tolerance) : end + 2 * tolerance + 1] = 0
+        depth = np.median([_peak(piece, centre, tolerance) for piece in steps])
+        found.append(Step(float(depth) / PX_PER_MM, float(strength)))
+    return sorted(found, key=lambda step: step.depth)
 
 
 def _peak(values, centre, reach):

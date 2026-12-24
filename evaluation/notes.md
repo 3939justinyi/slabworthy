@@ -184,3 +184,47 @@ round again (45, 60, 61, 64 and 65).
 **Second looks.** Nine cards have been measured twice: four on 2026-12-23 and
 five now. Over their 18 ratios, the second look differs from the first by 0.3
 points on average and 1.3 at most (card 61, left to right).
+
+## 2026-12-24: choosing borders in pairs
+
+Building cards only. The check used to take the outermost step on each side and
+refuse if anything outside it was more than an eighth as strong. The card's own
+edge, foil texture and small print broke that rule on most sides. Now it keeps
+every step that passes the limit and picks opposite borders together: the pair
+that adds up to 4.5 to 7.5 mm and whose weaker step is strongest. The outline
+step hasn't changed.
+
+| 14 building fronts | Before | After |
+|---|---|---|
+| Measured | 0 | 8 |
+| Refused, no outline found | 6 | 6 |
+| Refused, border not found | 8 | 0 |
+| Average error | none | 1.2 points |
+| Largest error | none | 2.9 points (card 57, top to bottom) |
+| Ratios within 2 points | none | 13 of 16 |
+
+All 8 measured cards are unsleeved. The 3 sleeved ones have no outline yet, so
+nothing here says how the check does through a sleeve.
+
+**Left to right leans one way.** On all 8 cards the check gives the left border a
+bigger share than the hand measurement does, by 0.7 to 2.6 points. Top to bottom
+is mixed: lower on 5 cards, the same on 1 and higher on 2. The cause isn't known
+yet.
+
+**When it refuses.** It refuses if a pair with a different ratio is at least 0.6
+times as strong, or if one lies outside the chosen pair, however faint. The
+second rule came from 180 synthetic foil fronts, some with the picture's edge
+only 1 to 2 mm inside the border. Without it, 12 got a wrong ratio, because the
+picture's edge is stronger than the border's.
+
+| 180 synthetic foil fronts | Right | Refused | Wrong |
+|---|---|---|---|
+| Before | 60 | 120 | 0 |
+| Pairs, without the second rule | 59 | 109 | 12 |
+| Pairs, as it is now | 46 | 134 | 0 |
+
+So on synthetic foil it refuses a little more than before. "Right" there means
+both ratios within 2 points.
+
+**Not an independent test.** The rule was designed on these same 8 fronts. The
+held-back cards weren't opened.
