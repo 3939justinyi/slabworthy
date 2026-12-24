@@ -39,6 +39,20 @@ FLAT_CORNERS = np.float32(
 MIN_CARD_AREA = 0.05  # share of the photo the card must cover
 SIDE_MIDDLE = (0.15, 0.85)  # part of each side used for its line; skips round corners
 PROPORTION_TOLERANCE = 0.15  # how far width/height may be from 63/88
+EDGE_LIMITS = (30, 90)  # Canny's thresholds for the card's outline
+GAP_PX = 15  # breaks in the outline up to this long are closed
+MARK_PX = 81  # anything thinner than this, such as writing, is cleared
+SIDE_REACH = 0.05  # how far from the rough side to look, as a share of card width
+MAX_SLANT = 0.05  # how far a side may lean from the rough one, per length
+COVERAGE = 0.5  # share of the side's middle that must have an edge on the line
+LINE_WIDTH_PX = 1.5  # edges this close to the line belong to it
+
+# Spotting a clear sleeve. Its edge is as straight as the card's, but shows paper
+# on both sides of it, and leaves faint lines outside the card.
+FAINT_LIMITS = (10, 30)  # Canny's thresholds for those lines
+OUTSIDE_MM = (0.8, 7.0)  # where to look for them; nearer is the card's shadow
+JUST_INSIDE_MM = (0.33, 0.58, 0.83)  # where to look for paper inside the edge
+SAME_AS_PAPER = 7.0  # colour difference (CIE delta E) across the edge
 
 # Finding the borders. Left and right (or top and bottom) add up to about 5 to
 # 7 mm on real cards, so this range covers a border from dead centre out to
@@ -148,60 +162,139 @@ def load_photo(photo_bytes):
 def find_card(image):
     """Find the card's four corners in the photo.
 
+    Each side is found on its own, so a gap or a mark on one doesn't matter.
     Returns a 4x2 float array: top left, top right, bottom right, bottom left,
     chosen so the card stands taller than wide.
     """
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
-    gray = cv2.GaussianBlur(gray, (5, 5), 0)
-    edges = cv2.Canny(gray, 30, 90)
-    # Close small gaps so the card's outline is one unbroken loop.
-    edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-
-    min_area = MIN_CARD_AREA * image.shape[0] * image.shape[1]
-    for contour in sorted(contours, key=cv2.contourArea, reverse=True):
-        if cv2.contourArea(contour) < min_area:
-            break
-        perimeter = cv2.arcLength(contour, closed=True)
-        rough = cv2.approxPolyDP(contour, 0.02 * perimeter, closed=True)
-        if len(rough) == 4 and cv2.isContourConvex(rough):
-            corners = _order_corners(_straight_corners(contour, rough.reshape(4, 2)))
-            _check_proportions(corners)
-            return corners
-    raise CannotMeasure("No card found: there's no clear four-sided shape.")
+    edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), *EDGE_LIMITS)
+    rough = _rough_corners(edges)
+    # lines[i] runs from corner i to the next, so corner i is where it crosses
+    # the line before it.
+    lines = [_side_line(edges, rough, i) for i in range(4)]
+    corners = np.array([_cross(lines[i - 1], lines[i]) for i in range(4)])
+    _check_proportions(corners)
+    _check_for_sleeve(image, corners)
+    return corners
 
 
-def _straight_corners(contour, rough):
-    """Fit a line to the middle of each side and cross neighbouring lines.
+def _no_card(why):
+    return CannotMeasure(
+        f"No card found: {why}. If the card is in a sleeve, take it out."
+    )
 
-    The rough corners lie on the rounded corners, inside the card's true
-    corners. Where the straight sides meet is where a square card would end.
+
+def _rough_corners(edges):
+    """Four corners around the largest solid shape, near the card's own."""
+    # Room around the photo, so shapes touching its side are treated the same.
+    room = [MARK_PX] * 4
+    shape = cv2.copyMakeBorder(edges, *room, cv2.BORDER_CONSTANT, value=0)
+    shape = cv2.morphologyEx(shape, cv2.MORPH_CLOSE, np.ones((GAP_PX, GAP_PX)))
+    outlines, _ = cv2.findContours(shape, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(shape, outlines, -1, 255, cv2.FILLED)
+    # Opening a shape removes every part too thin to hold the square.
+    shape = cv2.morphologyEx(shape, cv2.MORPH_OPEN, np.ones((MARK_PX, MARK_PX)))
+    solid, _ = cv2.findContours(shape, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    largest = max(solid, key=cv2.contourArea, default=None)
+    if largest is None or cv2.contourArea(largest) < MIN_CARD_AREA * edges.size:
+        raise _no_card("there's no clear four-sided shape")
+    corners = cv2.approxPolyN(largest, 4, ensure_convex=True).reshape(4, 2)
+    return _order_corners(corners.astype(np.float64) - MARK_PX)
+
+
+def _side_line(edges, rough, i):
+    """The outermost straight line near one rough side, as (point, direction)."""
+    start, end = rough[i], rough[(i + 1) % 4]
+    length = np.linalg.norm(end - start)
+    along = (end - start) / length
+    inward = np.array([-along[1], along[0]])  # the corners go clockwise
+    reach = round(SIDE_REACH * np.linalg.norm(rough[1] - rough[0]))
+
+    # A strip of the photo, as in find_borders: rows run along the side, columns
+    # go from outside the card inwards.
+    down = np.arange(*(int(share * length) for share in SIDE_MIDDLE))
+    across = np.arange(-reach, reach + 1)
+    places = start + down[:, None, None] * along + across[:, None] * inward
+    places = places.astype(np.float32)
+    strip = cv2.remap(edges, places, None, cv2.INTER_NEAREST) > 0
+
+    slants, coverage = _line_coverage(strip)
+    enough = np.flatnonzero(coverage.max(axis=0) >= COVERAGE)
+    if not len(enough):
+        raise _no_card("one of its sides isn't clear")
+    # An edge counts one pixel either side of it, so its own line is among the
+    # first three columns. Looking further could find a second line inside it.
+    nearby = coverage[:, enough[0] : enough[0] + 3]
+    slant, column = np.unravel_index(nearby.argmax(), nearby.shape)
+    line = enough[0] + column + slants[slant] * _from_middle(len(strip))
+
+    rows, columns = np.nonzero(strip)
+    on_line = np.abs(columns - line[rows]) <= LINE_WIDTH_PX
+    points = places[rows[on_line], columns[on_line]]
+    vx, vy, x, y = cv2.fitLine(points, cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+    return np.array([x, y]), np.array([vx, vy])
+
+
+def _line_coverage(strip):
+    """How much of a strip's length has an edge on each straight line down it.
+
+    Returns the slants tried, in columns from end to end, and the shares as
+    coverage[slant, column], where column is where the line passes halfway down.
     """
-    points = contour.reshape(-1, 2).astype(np.float64)
-    lines = []
-    for i in range(4):
-        start, end = rough[i].astype(np.float64), rough[(i + 1) % 4].astype(np.float64)
-        length = np.linalg.norm(end - start)
-        direction = (end - start) / length
-        offset = points - start
-        along = offset @ direction / length
-        across = np.abs(offset[:, 0] * direction[1] - offset[:, 1] * direction[0])
-        in_middle = (along > SIDE_MIDDLE[0]) & (along < SIDE_MIDDLE[1])
-        on_side = in_middle & (across < 0.05 * length)
-        if on_side.sum() < 10:
-            raise CannotMeasure("No card found: one side of the shape isn't straight.")
-        vx, vy, x0, y0 = cv2.fitLine(
-            points[on_side].astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01
-        ).ravel()
-        lines.append((np.array([x0, y0]), np.array([vx, vy])))
+    rows, columns = strip.shape
+    # An edge counts for the lines one pixel either side of it too.
+    near = cv2.dilate(strip.astype(np.uint8), np.ones((1, 3), np.uint8))
+    most = round(MAX_SLANT * rows)
+    slants = np.arange(-most, most + 1)
+    room = most // 2 + 1
+    near = np.pad(near, ((0, 0), (room, room)))
+    row = np.arange(rows)[:, None]
+    coverage = [
+        near[row, np.arange(columns) + room + shift[:, None]].mean(axis=0)
+        for shift in np.round(slants[:, None] * _from_middle(rows)).astype(int)
+    ]
+    return slants, np.array(coverage)
 
-    corners = []
-    for i in range(4):
-        (p, d), (q, e) = lines[i - 1], lines[i]
-        # Solve p + t*d = q + s*e for t.
-        t, _ = np.linalg.solve(np.column_stack([d, -e]), q - p)
-        corners.append(p + t * d)
-    return np.array(corners)
+
+def _from_middle(rows):
+    """Each row's place along the strip, from -0.5 to 0.5."""
+    return np.linspace(-0.5, 0.5, rows)
+
+
+def _cross(first, second):
+    (p, d), (q, e) = first, second
+    # Solve p + t*d = q + s*e for t.
+    t, _ = np.linalg.solve(np.column_stack([d, -e]), q - p)
+    return p + t * d
+
+
+def _check_for_sleeve(image, corners):
+    """Refuse if any side looks like a clear sleeve's edge and not the card's."""
+    room = _px(OUTSIDE_MM[1] + 1)
+    wide = flatten(image, corners, room)
+    lab = cv2.cvtColor(wide.astype(np.float32) / 255, cv2.COLOR_RGB2Lab)
+    gray = cv2.cvtColor(wide, cv2.COLOR_RGB2GRAY)
+    faint = cv2.Canny(cv2.GaussianBlur(gray, (0, 0), 1.5), *FAINT_LIMITS) > 0
+    colours, edges = _sides(lab), _sides(faint)
+    outside = slice(*(room - _px(mm) for mm in reversed(OUTSIDE_MM)))
+    for name in EDGES:
+        length = len(edges[name]) - 2 * room
+        middle = slice(*(room + int(share * length) for share in SIDE_MIDDLE))
+        # Compare the paper, 1 to 2 mm outside the edge, with each thin strip
+        # just inside it. A tight sleeve shows paper in only one of them.
+        pieces = np.array_split(colours[name][middle], SEGMENTS)
+        pieces = np.stack([piece.mean(axis=0) for piece in pieces])
+        paper = pieces[:, room - _px(2) : room - _px(1)].mean(axis=1)
+        change = min(
+            np.median(np.linalg.norm(strip.mean(axis=1) - paper, axis=1))
+            for strip in (
+                pieces[:, room + _px(mm) : room + _px(mm + 0.25)]
+                for mm in JUST_INSIDE_MM
+            )
+        )
+        _, coverage = _line_coverage(edges[name][middle, outside])
+        if change < SAME_AS_PAPER or coverage.max() >= COVERAGE:
+            raise _no_card("its edge can't be told from the lines around it")
 
 
 def _order_corners(corners):
@@ -232,26 +325,39 @@ def _check_proportions(corners):
         )
 
 
-def flatten(image, corners):
-    """Warp the card into a flat, upright 63 by 88 mm rectangle."""
-    matrix = cv2.getPerspectiveTransform(corners.astype(np.float32), FLAT_CORNERS)
-    return cv2.warpPerspective(
-        image, matrix, (FLAT_WIDTH, FLAT_HEIGHT), flags=cv2.INTER_LINEAR
+def flatten(image, corners, room=0):
+    """Warp the card into a flat, upright 63 by 88 mm rectangle.
+
+    room is how many pixels to keep around it.
+    """
+    matrix = cv2.getPerspectiveTransform(
+        corners.astype(np.float32), FLAT_CORNERS + np.float32(room)
     )
+    size = (FLAT_WIDTH + 2 * room, FLAT_HEIGHT + 2 * room)
+    # Past the photo's own edge, repeat it: a black area would look like a line.
+    return cv2.warpPerspective(
+        image, matrix, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+    )
+
+
+def _sides(flat):
+    """Turn each side to the left, so every side is read left to right.
+
+    Rows run along the side, columns go from the edge into the card.
+    """
+    turned = flat.swapaxes(0, 1)
+    return {
+        "left": flat,
+        "right": flat[:, ::-1],
+        "top": turned,
+        "bottom": turned[:, ::-1],
+    }
 
 
 def find_borders(flat):
     """Measure the four borders of a flattened card. Returns a Centering."""
     lab = cv2.cvtColor(flat.astype(np.float32) / 255, cv2.COLOR_RGB2Lab)
-    # Turn each side to the left, so every side is read left to right:
-    # rows run along the side, columns go from the edge into the card.
-    sides = {
-        "left": lab,
-        "right": lab[:, ::-1],
-        "top": lab.transpose(1, 0, 2),
-        "bottom": lab.transpose(1, 0, 2)[:, ::-1],
-    }
-    steps = {name: _border_steps(strip) for name, strip in sides.items()}
+    steps = {name: _border_steps(strip) for name, strip in _sides(lab).items()}
     left, right = _choose_pair("left", "right", steps)
     top, bottom = _choose_pair("top", "bottom", steps)
     return Centering(left, right, top, bottom)

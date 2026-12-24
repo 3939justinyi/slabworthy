@@ -228,3 +228,55 @@ both ratios within 2 points.
 
 **Not an independent test.** The rule was designed on these same 8 fronts. The
 held-back cards weren't opened.
+
+## 2026-12-24: finding each side of the card on its own
+
+Building cards only. The check used to need one closed outline with exactly four
+corners. Now it finds a rough card shape with thin marks cleared, then the
+outermost straight line near each side that has an edge along at least half of
+the side's middle. The card's corners are where the four lines cross.
+
+| 14 building fronts | Before | After |
+|---|---|---|
+| Measured | 8 | 10 |
+| Refused, no card found | 6 | 3 (all sleeved) |
+| Refused, more than one pair of borders fits | 0 | 1 (card 45) |
+| Average error | 1.2 points | 1.2 points |
+| Largest error | 2.9 points | 3.6 points (card 49, top to bottom) |
+| Ratios within 2 points | 13 of 16 | 16 of 20 |
+
+The outline is now found on all 11 unsleeved cards. 47 and 62 are newly measured.
+On the 8 cards measured both times, the average error rose slightly, from 1.2 to
+1.3 points. A photo takes under half a second on the laptop.
+
+**Sleeves.** Finding sides one at a time makes it possible to take a sleeve's edge
+for the card's: a first version did that on the right of card 39 and was about 7
+points wrong. So a photo is now refused if, on any side, there is paper just
+inside the edge, or a faint straight line outside it. A table's or paper's edge
+close beside the card can trigger this too.
+
+| Photos of sleeved cards | Refused | Right | Wrong |
+|---|---|---|---|
+| The 3 building cards | 3 | 0 | 0 |
+| Those 3 turned, shrunk, blurred, or with the light changed (36 in all) | 36 | 0 | 0 |
+| Synthetic sleeves with random margins | 398 | 2 | 0 |
+
+"Right" means both ratios within 2 points. The limits were chosen while looking at
+these photos, and only for clear sleeves on light paper. Sleeves with a coloured
+or printed edge weren't tried.
+
+### Known limits
+
+- **Left to right still leans one way.** On all 10 cards the check gives the left
+  border a bigger share than the hand measurement does, by 0.8 to 2.3 points. The
+  outline sits on the thin shadow beside the card, not on the card's own edge.
+  Moving the line past the shadow was tried: it fixed some cards and made others
+  worse, so it's left alone.
+- **Very bright photos can be wrong.** Brightening card 52's photo by half, in
+  software, put its ratio 8.1 points off, because the outline landed on a shadow
+  further from the card. The version before this one was 7.6 off on the same
+  picture.
+- **A border as bright as the paper hides the card's edge.** The outline step only
+  looks at brightness, so a synthetic yellow border on light grey paper was
+  refused, though the colours are easy to tell apart.
+- **Dark or blurred photos are mostly refused,** as before.

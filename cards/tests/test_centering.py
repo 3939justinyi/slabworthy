@@ -330,6 +330,73 @@ def test_glittering_foil_is_measured_right_or_refused(glitter):
         assert_ratios(centering, (2.6, 2.5, 2.7, 2.5))
 
 
+def on_paper(card):
+    """The card lying straight on paper, 100 px from the left and top."""
+    small = cv2.resize(card, (756, 1056), interpolation=cv2.INTER_AREA)
+    mask = rounded_mask(1056, 756, 36)[..., None]
+    photo = np.full((1300, 1200, 3), WHITE_TABLE, np.float32)
+    photo[100:1156, 100:856] += (small - photo[100:1156, 100:856]) * mask
+    return photo
+
+
+def finish(photo):
+    noise = np.random.default_rng(0).normal(0, 2, photo.shape)
+    photo = cv2.GaussianBlur(photo, (0, 0), 1) + noise
+    return jpeg(np.clip(photo, 0, 255).astype(np.uint8))
+
+
+UNEVEN = (2.4, 3.2, 2.8, 3.4)
+
+
+def test_writing_that_touches_the_card_doesnt_hide_it():
+    photo = on_paper(draw_card(YELLOW, FRAME_GREEN, UNEVEN)).astype(np.uint8)
+    cv2.putText(photo, "62", (845, 600), cv2.FONT_HERSHEY_SIMPLEX, 4, (60,) * 3, 5)
+
+    assert_ratios(measure(finish(photo)), UNEVEN)
+
+
+def test_a_gap_in_the_cards_edge_doesnt_hide_it():
+    photo = on_paper(draw_card(SILVER, FRAME_RED, UNEVEN))
+    # Part of the top border is the colour of the paper.
+    photo[100:130, 350:550] = WHITE_TABLE
+
+    assert_ratios(measure(finish(photo)), UNEVEN)
+
+
+def in_sleeve(margins_mm, seen=("left", "right", "top", "bottom")):
+    """A card in a clear sleeve, with the sleeve's edge showing on some sides."""
+    photo = on_paper(draw_card(YELLOW, FRAME_GREEN, UNEVEN))
+    left, right, top, bottom = (round(12 * mm) for mm in margins_mm)
+    x1, x2, y1, y2 = 100 - left, 856 + right, 100 - top, 1156 + bottom
+    ends = {
+        "left": ((x1, y1), (x1, y2)),
+        "right": ((x2, y1), (x2, y2)),
+        "top": ((x1, y1), (x2, y1)),
+        "bottom": ((x1, y2), (x2, y2)),
+    }
+    for side in seen:
+        cv2.line(photo, *ends[side], (120, 120, 118), 3)
+    return finish(photo)
+
+
+def test_the_card_in_the_sleeve_tests_is_measured_without_one():
+    assert_ratios(measure(in_sleeve((0, 0, 0, 0), seen=())), UNEVEN)
+
+
+@pytest.mark.parametrize(
+    "photo",
+    [
+        pytest.param(in_sleeve((1.5, 1.5, 1.5, 1.5)), id="even"),
+        pytest.param(in_sleeve((2.4, 0.6, 0.6, 2.4)), id="pushed-into-a-corner"),
+        pytest.param(in_sleeve((0.7, 0.7, 0.7, 0.7)), id="tight"),
+        pytest.param(in_sleeve((1.5, 1.5, 1.5, 1.5), ["right"]), id="one-edge-seen"),
+    ],
+)
+def test_a_sleeves_edge_is_never_taken_for_the_cards(photo):
+    with pytest.raises(CannotMeasure, match="No card found.*sleeve, take it out"):
+        measure(photo)
+
+
 def test_card_lying_sideways_is_stood_up():
     borders = (2.0, 4.0, 3.0, 3.6)
     photo = photograph(draw_card(YELLOW, FRAME_GREEN, borders), angle=90, tilt=0.04)
