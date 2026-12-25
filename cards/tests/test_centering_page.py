@@ -125,6 +125,23 @@ def test_front_and_back_are_shown_and_saved_in_one_row(client, item, front, back
     assert check.back_top_bottom == pytest.approx(66.7, abs=1)
 
 
+@pytest.mark.parametrize("side", ["front", "back"])
+def test_the_check_is_told_which_side_it_is_looking_at(
+    client, item, front, monkeypatch, side
+):
+    told = []
+
+    def check(photo_bytes, side):
+        told.append(side)
+        return photo_check.Result(refusal="Not this time.")
+
+    monkeypatch.setattr(photo_check, "check", check)
+
+    upload(client, item, side, front, uuid.uuid4())
+
+    assert told == [side]
+
+
 def test_ratios_name_left_and_top_first(client, item, front, back):
     visit = uuid.uuid4()
 
@@ -136,7 +153,7 @@ def test_ratios_name_left_and_top_first(client, item, front, back):
 
 
 def test_the_picture_sent_back_has_the_lines_on_it(front):
-    result = photo_check.check(front)
+    result = photo_check.check(front, "front")
 
     data = result.picture.removeprefix("data:image/jpeg;base64,")
     pixels = np.asarray(Image.open(io.BytesIO(base64.b64decode(data))))

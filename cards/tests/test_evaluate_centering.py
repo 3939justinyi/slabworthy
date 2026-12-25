@@ -141,6 +141,23 @@ def test_backs_use_their_own_photos_tops_measurements_and_table(evaluate):
     assert "Sleeved" not in output
 
 
+@pytest.mark.parametrize("side", ["front", "back"])
+def test_the_check_is_told_which_side_it_is_looking_at(
+    evaluate, upright, monkeypatch, side
+):
+    told = []
+
+    def check(photo_bytes, side):
+        told.append(side)
+        return command.photo_check.Result(refusal="Not this time.")
+
+    monkeypatch.setattr(command.photo_check, "check", check)
+
+    evaluate(card("1", upright, back=upright, back_looks=(BORDERS,)), side=side)
+
+    assert told == [side]
+
+
 def test_sleeved_and_held_back_backs_are_never_opened(evaluate, upright):
     # Cards 2 and 3 have no back photo or measurement, so using them would fail.
     output = evaluate(

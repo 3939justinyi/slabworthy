@@ -13,6 +13,8 @@ from cards.centering import (
     CannotMeasure,
     Step,
     _choose_pair,
+    _first_dip,
+    _is_shadow,
     even_light,
     find_borders,
     measure,
@@ -465,6 +467,121 @@ def test_the_card_in_the_sleeve_tests_is_measured_without_one():
 def test_a_sleeves_edge_is_never_taken_for_the_cards(photo):
     with pytest.raises(CannotMeasure, match="No card found.*sleeve, take it out"):
         measure(photo)
+
+
+# Brightness, as a share of the paper's, going in under the card's edge.
+THIN_SHADOW = (0.6, 0.3, 0.05, 0.02)
+
+
+def cast_shadow(photo, width_mm=1.7, line=None):
+    """The card's shadow on the paper to its left, as in the real photos.
+
+    A soft one with a straight outer edge, then a thin deep one at the card.
+    line is the brightness of a thin line along the outer edge, as a sleeve has.
+    """
+    start = 100 - round(12 * width_mm)
+    photo[60:1196, start:100] *= 0.88
+    if line:
+        photo[60:1196, start : start + 3] = line
+    for i, level in enumerate(THIN_SHADOW, 100 - len(THIN_SHADOW)):
+        photo[100:1156, i] = WHITE_TABLE[0] * level
+    return photo
+
+
+@pytest.mark.parametrize("light", [0.3, 0.5, 1])
+@pytest.mark.parametrize("width_mm", [1.3, 1.7, 2.3])
+@pytest.mark.parametrize("draw", [draw_weak_back, draw_yellow_front])
+def test_a_shadow_isnt_a_sleeve_or_part_of_the_border(draw, width_mm, light):
+    photo = finish(cast_shadow(on_paper(draw(UNEVEN)), width_mm), light)
+
+    centering = measure(photo, "back" if draw is draw_weak_back else "front")
+
+    # Measured from the outside of the thin shadow it would be over 3 points off.
+    left, right, *_ = UNEVEN
+    assert centering.left_right == pytest.approx(share(left, right), abs=2)
+
+
+@pytest.mark.parametrize("light", [0.3, 0.5, 1])
+def test_a_sleeve_with_shade_inside_it_isnt_a_shadow(light):
+    photo = cast_shadow(on_paper(draw_weak_back(UNEVEN)), line=165)
+
+    with pytest.raises(CannotMeasure, match="sleeve, take it out"):
+        measure(finish(photo, light), "back")
+
+
+# Across a line, from the paper to the card, in 1/12 mm steps.
+@pytest.mark.parametrize(
+    "after, shadow",
+    [
+        pytest.param([88] * 20, True, id="shadow"),
+        pytest.param([80] * 2 + [88] * 18, False, id="dark-line-then-lighter"),
+        pytest.param([80] * 2 + [100] * 18, False, id="dark-line-on-paper"),
+        pytest.param([70] * 20, False, id="too-dark"),
+        pytest.param([97] * 20, False, id="too-faint"),
+        pytest.param(np.linspace(92, 82, 20), False, id="keeps-getting-darker"),
+    ],
+)
+def test_a_shadow_gets_darker_once_and_stays_that_way(after, shadow):
+    assert _is_shadow(np.array([100] * 12 + list(after), float), 12) == shadow
+
+
+@pytest.mark.parametrize("light", [0.3, 0.5, 1])
+def test_a_pale_border_isnt_taken_for_a_shadow_around_the_frame(light):
+    # About as much darker than the paper as a shadow, and just as grey.
+    photo = finish(on_paper(draw_card(SILVER, FRAME_RED, UNEVEN)), light)
+
+    try:
+        centering = measure(photo)
+    except CannotMeasure:
+        return
+    assert_ratios(centering, UNEVEN)
+
+
+@pytest.mark.parametrize(
+    "values, dip",
+    [
+        pytest.param([87, 85, 78, 63, 53, 66, 76, 61, 45], 4, id="then-a-glint"),
+        pytest.param([87, 80, 65, 64, 65, 60, 52, 48], 2, id="then-darker-foil"),
+        pytest.param([90, 81, 39, 21, 20, 17, 9, 3, 3, 4], 7, id="half-lit-on-a-back"),
+        pytest.param([93, 96, 106, 84, 70, 72], 0, id="bright-edge-so-no-shadow"),
+        pytest.param([87, 86, 85, 85, 85, 85], 0, id="no-dip"),
+    ],
+)
+def test_the_card_starts_at_the_first_dark_point(values, dip):
+    assert _first_dip(np.array(values)) == dip
+
+
+def back_under_glare(borders_mm, seed):
+    """A flat back whose right side is lost in glare, all but a weak edge."""
+    card = draw_weak_back(borders_mm, seed)
+    height, width = card.shape[:2]
+    # The glare fades in from 25 to 10 mm from the right edge.
+    across = (np.arange(width) / DRAW_PX_PER_MM - (63 - 25)) / 15
+    glare = np.clip(across, 0, 1)[None, :, None]
+    speckle = smooth_noise(np.random.default_rng(seed), (height, width), 0.5, 150)
+    card = card * (1 - 0.6 * glare) + (110 + speckle) * glare
+    card = np.clip(card, 0, 255).astype(np.uint8)
+    return cv2.resize(card, (FLAT_WIDTH, FLAT_HEIGHT), interpolation=cv2.INTER_AREA)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_border_hidden_by_glare_is_found_from_the_opposite_one(seed):
+    borders = (3.5, 2.8, 3.3, 3.7)
+    flat = back_under_glare(borders, seed)
+
+    assert_ratios(find_borders(flat, "back"), borders)
+    # Fronts differ from each other, so nothing says how deep to look.
+    with pytest.raises(CannotMeasure, match="Couldn't find the right border"):
+        find_borders(flat, "front")
+
+
+@pytest.mark.parametrize("right", [1.9, 3.7])
+def test_a_weak_line_where_no_back_has_its_border_isnt_used(right):
+    # With 3.5 mm on the left these add up to 5.4 and 7.2 mm, not about 6.3.
+    flat = back_under_glare((3.5, right, 3.3, 3.7), seed=0)
+
+    with pytest.raises(CannotMeasure, match="Couldn't find the right border"):
+        find_borders(flat, "back")
 
 
 def test_card_lying_sideways_is_stood_up():

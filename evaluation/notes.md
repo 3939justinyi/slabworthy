@@ -358,3 +358,78 @@ top and bottom to 6.99 mm (6.82 to 7.15).
 
 **Second looks.** Over the 10 ratios measured twice, the second look differs from
 the first by 0.3 points on average and 0.6 at most (card 64, left to right).
+
+## 2026-12-24: shadows, hidden borders and the backs
+
+Building cards only, plus synthetic cards. No held-back photo was opened. This is
+the first run on the backs. Three changes:
+
+- **A shadow isn't a sleeve.** 52, 64 and 65 were refused because their shadow ends
+  in a straight line on the left. A line outside the card is now accepted if the
+  paper gets 7 to 16% darker there once, in red, green and blue alike, and stays
+  within 4% up to the card. On those three it gets about 12% darker and varies by
+  3.4% at most. The sleeve lines looked at, on 39 and 42, vary by at least 5.2%.
+  Lines on two opposite sides are never accepted, because light comes from one
+  direction.
+- **A border hidden by glare.** English backs are all the same, so if one border is
+  missing the check looks for a weaker step where the opposite one says it should
+  be: 6.3 mm in all for left and right, 7.0 for top and bottom, give or take 0.4.
+  Only for backs, so the upload page now tells the check which side it has.
+- **The thin shadow beside the card.** If the paper right next to a side is at least
+  7% darker than the paper 3 to 6 mm out, the side moves in to the first darkest
+  point. This is what made the left border too wide.
+
+| Unsleeved building cards | Fronts before | Fronts after | Backs before | Backs after |
+|---|---|---|---|---|
+| Measured | 10 of 11 | 10 of 11 | 6 of 11 | 11 of 11 |
+| Average error | 1.3 points | 1.0 points | 1.2 points | 0.8 points |
+| Largest error | 3.7 points | 3.8 points | 3.3 points | 2.0 points |
+| Ratios within 2 points | 16 of 20 | 18 of 20 | 9 of 12 | 22 of 22 |
+
+45's front is still refused, because more than one pair of borders fits. Both front
+ratios over 2 points are 49's: 2.2 left to right and 3.8 top to bottom.
+
+**Darker and brighter copies,** made as before. Each cell is how many of the 11
+unsleeved cards were measured, then the average and largest error in points.
+
+| Brightness | Fronts before | Fronts after | Backs before | Backs after |
+|---|---|---|---|---|
+| 0.3 | 9: 1.3, 3.7 | 9: 1.1, 3.8 | 5: 1.4, 3.5 | 10: 0.8, 1.8 |
+| 0.4 | 10: 1.3, 3.8 | 10: 1.1, 3.8 | 6: 1.2, 3.6 | 11: 0.8, 1.9 |
+| 0.5 | 10: 1.2, 3.8 | 10: 1.1, 3.8 | 6: 1.2, 3.4 | 11: 0.8, 1.9 |
+| 0.6 | 10: 1.3, 3.7 | 10: 1.1, 3.7 | 6: 1.2, 3.5 | 11: 0.7, 1.9 |
+| 0.8 | 10: 1.3, 3.7 | 10: 1.0, 3.7 | 6: 1.2, 3.5 | 11: 0.8, 1.8 |
+| 1 (the original) | 10: 1.3, 3.7 | 10: 1.0, 3.8 | 6: 1.2, 3.3 | 11: 0.8, 2.0 |
+| 1.2 | 10: 1.2, 3.9 | 10: 0.9, 3.9 | 6: 1.2, 3.4 | 11: 0.8, 1.9 |
+| 1.4 | 9: 1.1, 3.7 | 9: 1.0, 3.7 | 6: 1.2, 3.5 | 11: 0.8, 1.9 |
+| 1.5 | 10: 1.1, 3.9 | 10: 1.1, 3.9 | 6: 1.2, 3.5 | 11: 0.7, 1.8 |
+| 1.6 | 10: 1.2, 3.8 | 10: 1.2, 3.8 | 6: 1.2, 3.5 | 11: 0.7, 1.9 |
+| 1.8 | 7: 1.0, 4.2 | 7: 0.9, 2.9 | 0 | 0 |
+| 2 | 1: 0.6, 0.7 | 1: 1.6, 2.2 | 0 | 0 |
+| 2.5 | 0 | 0 | 0 | 0 |
+
+At 1.8 and up every back is refused as too bright.
+
+**Sleeves.** 39, 41 and 42 are refused at every brightness, front and back. So are
+all 144 copies of them turned, shrunk, blurred, mirrored or with the light or
+contrast changed (24 for each side of each card, the original included). Of 300
+synthetic sleeves, some with darker paper inside, 4 are measured, at most 2.5
+points off. It was 4 before too.
+
+**The unsleeved cards changed the same ways.** Of 264 copies of the backs, 242 are
+measured instead of 139, and no ratio is over 3 points off (2.9 at most). Of 264
+copies of the fronts, 221 are measured instead of 220, and 33 of 420 ratios are over
+3 points off instead of 34 of 422.
+
+### Known limits
+
+- **Blur and contrast still move the fronts.** 52's front is 8.3 points off with 40%
+  more contrast and 5.8 off when shrunk to 60%.
+- **Backs now lean slightly the other way:** the left border's share is 1.1 points
+  too small on average. Stopping a pixel short of the darkest point would halve
+  that, but nothing about the photos says why it should, so it's left alone.
+- **English backs only.** A Japanese back may have other totals. It could then be
+  refused, or a weak line in the wrong place could be used.
+- The border totals were checked against the hand measurements of all 22 backs, held
+  back ones included. The 11 building backs alone give the same 6.3 and 7.0.
+- The limits were chosen on these same photos, so this isn't an independent test.

@@ -27,8 +27,11 @@ class Result:
     corners: np.ndarray | None = field(default=None, compare=False)
 
 
-def check(photo_bytes):
-    """Measure one photo. A refused photo still comes back to be looked at."""
+def check(photo_bytes, side):
+    """Measure one photo of the card's "front" or "back".
+
+    A refused photo still comes back to be looked at.
+    """
     with _one_at_a_time:
         try:
             image = centering.load_photo(photo_bytes)
@@ -39,7 +42,7 @@ def check(photo_bytes):
             image = centering.even_light(image)  # the picture keeps its own light
             corners = centering.find_card(image)
             draw_outline(picture, corners, LINE_WIDTH)
-            found = centering.find_borders(centering.flatten(image, corners))
+            found = centering.find_borders(centering.flatten(image, corners), side)
         except centering.CannotMeasure as refusal:
             return Result(refusal=str(refusal), picture=_data_uri(picture))
         draw_borders(picture, found, corners, LINE_WIDTH)

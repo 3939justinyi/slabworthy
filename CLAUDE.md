@@ -43,9 +43,10 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
 - `cards/centering.py`: measures border widths from the bytes of one photo.
-  No models or Django. `python manage.py check_centering PHOTO...` saves
-  annotated copies to `centering_debug/`, which git ignores. Development photos
-  are in `centering_debug/originals/`, with hand-placed corners in
+  It has to be told if the photo shows a back (`side="back"`).
+  No models or Django. `python manage.py check_centering PHOTO...`, with
+  `--side back` for backs, saves annotated copies to `centering_debug/`, which
+  git ignores. Development photos are in `centering_debug/originals/`, with hand-placed corners in
   `outlines.json` for cards the check can't find yet
 - `cards/photo_rules.py`: the photo instructions shown on the check page and
   the upload limits. Change the rules only here

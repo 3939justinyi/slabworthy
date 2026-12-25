@@ -60,6 +60,27 @@ OUTSIDE_MM = (0.8, 7.0)  # where to look for them; nearer is the card's shadow
 JUST_INSIDE_MM = (0.33, 0.58, 0.83)  # where to look for paper inside the edge
 SAME_AS_PAPER = 7.0  # colour difference (CIE delta E) across the edge
 
+# Telling the card's shadow from a sleeve. A shadow's outer edge is a straight
+# line too, but the paper gets darker there once and stays that way up to the
+# card. Past a sleeve's edge it gets lighter again. A pale border can look the
+# same when the outline is on the frame inside it, but it has a colour of its own
+# and runs along opposite sides. All in percent of the paper outside the line.
+SHADOW_DROP = (7, 16)
+SHADOW_SPREAD = 4  # how much the shadow's own brightness may vary
+LINE_REACH_MM = 0.5  # how far from its middle a line blurs into what's beside it
+
+# Moving a side off the thin shadow under the card's edge.
+FAR_PAPER_MM = (3.0, 6.0)  # paper out of reach of most of the shadow
+NEAR_PAPER_MM = (0.2, 0.5)  # paper right next to the side
+SHADED = 7  # percent darker than the far paper, for a side to be in shadow
+SHADOW_REACH_MM = 1.0  # how far in to look for the thin shadow's darkest point
+# The thin shadow ends where it gets lighter again, or, if the foil after it is
+# dark too, where it stops getting darker. DIP_END and DIP_DEPTH are in percent of
+# the paper's brightness.
+DIP_END = 3  # a rise this big ends it, and a smaller drop than this may
+DIP_DEPTH = 15  # how much darker it must get first
+HALF_AS_BRIGHT = 0.5  # unless something this much darker comes after
+
 # Finding the borders. Left and right (or top and bottom) add up to about 5 to
 # 7 mm on real cards, so this range covers a border from dead centre out to
 # 90/10. It is the same for every photo; never adjust it to suit one.
@@ -82,6 +103,14 @@ THIN_BORDER_MM = 1.0
 WIDE_BORDER_MM = 4.5  # at least 60/40 even on the widest pair
 RIVAL = 0.6  # another pair at least this share as strong makes it a guess
 SAME_RATIO = 2.0  # points; pairs nearer than this give the same answer
+
+# Every English card has the same back, so its opposite borders always add up to
+# about the same. On 22 backs measured by hand, left and right came to 6.15 to
+# 6.47 mm and top and bottom to 6.82 to 7.15. When glare hides one border, that
+# says where to look for a weaker step than the limits above allow.
+BACK_TOTAL_MM = {"left": 6.3, "top": 7.0}  # by the first side of the pair
+BACK_TOLERANCE_MM = 0.4
+WEAK_STAND_OUT = 2.5  # in place of STAND_OUT
 
 
 class CannotMeasure(Exception):
@@ -133,10 +162,11 @@ def _shares(a, b):
     return f"{first:.1f} / {100 - first:.1f}"
 
 
-def measure(photo_bytes):
+def measure(photo_bytes, side="front"):
+    """side is "front" or "back": which side of the card the photo shows."""
     image = even_light(load_photo(photo_bytes))
     corners = find_card(image)
-    return find_borders(flatten(image, corners))
+    return find_borders(flatten(image, corners), side)
 
 
 def load_photo(photo_bytes):
@@ -220,7 +250,7 @@ def _find_card(image, seen):
     corners = np.array([_cross(lines[i - 1], lines[i]) for i in range(4)])
     _check_proportions(corners)
     _check_for_sleeve(image, corners)
-    return corners
+    return _leave_shadow(image, corners)
 
 
 def _no_card(why):
@@ -320,7 +350,8 @@ def _check_for_sleeve(image, corners):
     lab = cv2.cvtColor(wide.astype(np.float32) / 255, cv2.COLOR_RGB2Lab)
     gray = cv2.cvtColor(wide, cv2.COLOR_RGB2GRAY)
     faint = cv2.Canny(cv2.GaussianBlur(gray, (0, 0), 1.5), *FAINT_LIMITS) > 0
-    colours, edges = _sides(lab), _sides(faint)
+    colours, edges, light = _sides(lab), _sides(faint), _sides(wide)
+    shaded = []
     outside = slice(*(room - _px(mm) for mm in reversed(OUTSIDE_MM)))
     for name in EDGES:
         length = len(edges[name]) - 2 * room
@@ -337,9 +368,109 @@ def _check_for_sleeve(image, corners):
                 for mm in JUST_INSIDE_MM
             )
         )
-        _, coverage = _line_coverage(edges[name][middle, outside])
-        if change < SAME_AS_PAPER or coverage.max() >= COVERAGE:
+        shadows, others = _lines_outside(
+            edges[name][middle, outside], light[name][middle, :room], outside.start
+        )
+        if shadows:
+            shaded.append(name)
+        # Light comes from one direction, so shadows don't fall on opposite sides.
+        opposite = {"left", "right"} <= set(shaded) or {"top", "bottom"} <= set(shaded)
+        if change < SAME_AS_PAPER or others or opposite:
             raise _no_card("its edge can't be told from the lines around it")
+
+
+def _lines_outside(edges, light, start):
+    """How many straight lines outside one side are shadows, and how many aren't.
+
+    light is the picture from its edge up to the card, in RGB, and edges is the
+    part of it searched for lines, which begins at column start.
+    """
+    shadows = others = 0
+    slants, coverage = _line_coverage(edges)
+    reach = _px(LINE_REACH_MM)
+    while coverage.max() >= COVERAGE:
+        slant, column = np.unravel_index(coverage.argmax(), coverage.shape)
+        lean = np.round(slants[slant] * _from_middle(len(light))).astype(int)
+        # Follow the line down the side, so its brightness isn't smeared.
+        # Stop short of the card, whose own edge begins to blur in, and shorter
+        # still if the line leans towards it.
+        end = light.shape[1] - start - column - _px(NEAR_PAPER_MM[0]) - lean.max()
+        across = np.arange(-2 * reach, end)
+        places = start + column + across + lean[:, None]
+        places = places.clip(0, light.shape[1] - 1)[..., None]
+        profile = np.median(np.take_along_axis(light, places, axis=1), axis=0)
+        # A shadow dims red, green and blue alike.
+        if all(_is_shadow(channel, 2 * reach) for channel in profile.T):
+            shadows += 1
+        else:
+            others += 1
+        coverage[:, max(0, column - reach) : column + reach + 1] = 0
+    return shadows, others
+
+
+def _is_shadow(profile, line):
+    """Whether brightness drops once at the line and stays there to the card."""
+    reach = _px(LINE_REACH_MM)
+    paper = profile[: line - reach + 1].mean()
+    settled = profile[line + reach :]
+    if not len(settled) or not paper:
+        return False
+    drop = 100 * (1 - np.median(settled) / paper)
+    # From the darkest point anywhere, so a thin dark line counts against it.
+    spread = 100 * (settled.max() - profile.min()) / paper
+    return SHADOW_DROP[0] <= drop <= SHADOW_DROP[1] and spread <= SHADOW_SPREAD
+
+
+def _leave_shadow(image, corners):
+    """Move each side that sits on the card's shadow in to the card itself.
+
+    Under a card's edge, on the side away from the light, runs a thin line of
+    deep shadow. The outline is found on the outside of it, so the card starts
+    at its darkest point.
+    """
+    room = _px(FAR_PAPER_MM[1] + 1)
+    gray = cv2.cvtColor(flatten(image, corners, room), cv2.COLOR_RGB2GRAY)
+    move = dict.fromkeys(EDGES, 0)
+    for name, strip in _sides(gray).items():
+        length = len(strip) - 2 * room
+        middle = slice(*(room + int(share * length) for share in SIDE_MIDDLE))
+        # One profile for the whole side, so a mark or a glint hardly counts.
+        profile = np.median(strip[middle], axis=0)
+        far, near = (
+            np.median(profile[room - _px(outer) : room - _px(inner)])
+            for inner, outer in (FAR_PAPER_MM, NEAR_PAPER_MM)
+        )
+        if near <= (1 - SHADED / 100) * far:
+            # Start on the paper: if it gets brighter from there, light is
+            # catching the card's edge and there's no thin shadow to leave.
+            start = room - _px(NEAR_PAPER_MM[0])
+            inside = profile[start : room + _px(SHADOW_REACH_MM) + 1]
+            dip = start + _first_dip(100 * inside / far)
+            move[name] = max(0, _peak(-profile, dip, 1) - (room - 0.5))
+
+    left, right, top, bottom = (move[name] for name in EDGES)
+    inward = np.float32([[left, top], [-right, top], [-right, -bottom], [left, -bottom]])
+    matrix = cv2.getPerspectiveTransform(FLAT_CORNERS, corners.astype(np.float32))
+    moved = cv2.perspectiveTransform((FLAT_CORNERS + inward)[None], matrix)[0]
+    return moved.astype(np.float64)
+
+
+def _first_dip(values):
+    """Where brightness, in percent of the paper's, first reaches a low point.
+
+    0, the start, if it never gets much darker than there.
+    """
+    lowest = 0
+    for i, value in enumerate(values[:-1]):
+        if value < values[lowest]:
+            lowest = i
+        if value >= values[lowest] + DIP_END:
+            break
+        deep = value <= values[0] - DIP_DEPTH
+        levels_off = value - values[i + 1] < DIP_END
+        if deep and levels_off and values[i:].min() >= HALF_AS_BRIGHT * value:
+            break
+    return lowest if values[lowest] <= values[0] - DIP_DEPTH else 0
 
 
 def _order_corners(corners):
@@ -399,13 +530,42 @@ def _sides(flat):
     }
 
 
-def find_borders(flat):
+def find_borders(flat, side="front"):
     """Measure the four borders of a flattened card. Returns a Centering."""
     lab = cv2.cvtColor(flat.astype(np.float32) / 255, cv2.COLOR_RGB2Lab)
-    steps = {name: _border_steps(strip) for name, strip in _sides(lab).items()}
+    strips = _sides(lab)
+    steps = {name: _border_steps(strip) for name, strip in strips.items()}
+    if side == "back":
+        for a, b in (("left", "right"), ("top", "bottom")):
+            _find_hidden_border(a, b, steps, strips)
     left, right = _choose_pair("left", "right", steps)
     top, bottom = _choose_pair("top", "bottom", steps)
     return Centering(left, right, top, bottom)
+
+
+def _find_hidden_border(a, b, steps, strips):
+    """On a back, add the border glare hides on one side, if a weak step fits.
+
+    The opposite border has to be clear: it says how deep to look.
+    """
+    if any(_could_be_borders(p, q) for p in steps[a] for q in steps[b]):
+        return
+    clear = {
+        name: [step for step in steps[name] if step.depth >= THIN_BORDER_MM]
+        for name in (a, b)
+    }
+    if bool(clear[a]) == bool(clear[b]):
+        return  # neither is missing, or both are
+    seen, hidden = (a, b) if clear[a] else (b, a)
+    weak = _border_steps(strips[hidden], WEAK_STAND_OUT)
+    steps[hidden] = [
+        step
+        for step in weak
+        if any(
+            abs(step.depth + opposite.depth - BACK_TOTAL_MM[a]) <= BACK_TOLERANCE_MM
+            for opposite in clear[seen]
+        )
+    ]
 
 
 def _choose_pair(a, b, steps):
@@ -469,7 +629,7 @@ def _why_no_pair(a, b, steps):
     return f"Couldn't find the {thin} border."
 
 
-def _border_steps(strip):
+def _border_steps(strip, stand_out=STAND_OUT):
     """Every colour step that runs along the whole side, outermost first.
 
     The border's inner edge is a straight line, so every piece of the side
@@ -503,7 +663,7 @@ def _border_steps(strip):
     nearby = cv2.dilate(peaks, np.ones((1, 2 * tolerance + 1), np.uint8))
     shared = np.percentile(nearby, 100 - AGREEMENT, axis=0)[: deepest + 1]
     typical = np.median(np.percentile(steps, 100 - AGREEMENT, axis=0)[nearest:])
-    limit = max(MIN_STEP, STAND_OUT * typical)
+    limit = max(MIN_STEP, stand_out * typical)
 
     # Take the strongest step, clear the depths it covers, and look again.
     left = np.where(np.arange(len(shared)) < nearest, 0, shared)

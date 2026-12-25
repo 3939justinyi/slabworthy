@@ -199,7 +199,7 @@ def centering_side(request, pk, side):
     if not request.FILES and size > settings.FILE_UPLOAD_MAX_MEMORY_SIZE:
         result = photo_check.Result(refusal=too_large_message())
     elif form.is_valid():
-        result = photo_check.check(form.cleaned_data["photo"])
+        result = photo_check.check(form.cleaned_data["photo"], side)
         if result.found:
             save_centering(item, visit, side, result.found)
     else:

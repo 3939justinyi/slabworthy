@@ -24,7 +24,7 @@ OUTPUT_DIR = settings.BASE_DIR / "centering_debug"
 WHITE = (255, 255, 255)
 
 
-def annotate(photo_bytes, hand_outline=None):
+def annotate(photo_bytes, hand_outline=None, side="front"):
     """Measure one photo. Returns the result as text and an annotated BGR image.
 
     hand_outline is used only if the card can't be found, and the text says so.
@@ -42,7 +42,7 @@ def annotate(photo_bytes, hand_outline=None):
             corners = np.array(hand_outline)
             note = "HAND OUTLINE  "
         draw_outline(picture, corners)
-        found = centering.find_borders(centering.flatten(image, corners))
+        found = centering.find_borders(centering.flatten(image, corners), side)
         draw_borders(picture, found, corners)
         text = (
             f"L/R {found.left_right:.1f}/{100 - found.left_right:.1f}  "
@@ -74,14 +74,20 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("photos", nargs="+", type=Path)
+        parser.add_argument(
+            "--side",
+            choices=("front", "back"),
+            default="front",
+            help="which side of the card the photos show",
+        )
 
-    def handle(self, *args, photos, **options):
+    def handle(self, *args, photos, side, **options):
         OUTPUT_DIR.mkdir(exist_ok=True)
         for path in photos:
             if not path.is_file():
                 raise CommandError(f"No such file: {path}")
             try:
-                text, picture = annotate(path.read_bytes(), _hand_outline(path))
+                text, picture = annotate(path.read_bytes(), _hand_outline(path), side)
             except centering.CannotMeasure as refusal:
                 # The photo couldn't be read, so there's nothing to draw on.
                 self.stdout.write(f"{path.name}: {refusal}")

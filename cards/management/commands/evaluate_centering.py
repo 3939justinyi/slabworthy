@@ -84,12 +84,12 @@ def hand_widths(label, measurements):
     return {side: mean(float(r[f"{side}_mm"]) for r in looks) for side in SIDES}
 
 
-def upload(name, data):
+def upload(name, data, side):
     """What the upload page does with this file."""
     form = PhotoForm({}, {"photo": SimpleUploadedFile(name, data, "image/jpeg")})
     if not form.is_valid():
         return photo_check.Result(refusal=form.errors["photo"][0])
-    return photo_check.check(form.cleaned_data["photo"])
+    return photo_check.check(form.cleaned_data["photo"], side)
 
 
 def judge(outcome, result, card_top):
@@ -209,7 +209,7 @@ class Command(BaseCommand):
         outcomes = []
         for label in labels:
             name = names[label][side]
-            result = upload(name, (photos / name).read_bytes())
+            result = upload(name, (photos / name).read_bytes(), side)
             save_picture(label, side, result)
             outcome = Outcome(label, sleeves[label] == "yes", mine[label])
             outcomes.append(judge(outcome, result, names[label][f"{side}_top"]))
