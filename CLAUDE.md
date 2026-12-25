@@ -120,11 +120,23 @@ This is a portfolio project and the owner needs to be able to explain every file
   measurements, saved to `evaluation/results_build.csv`. `--side back` does the
   unsleeved backs, saved to `evaluation/results_back_build.csv`. Never pass
   `--held-back`, or check a held-back photo any other way, until the owner says so
+- `evaluation/photo_sets.py`: the two sets of phone photos, in
+  `~/Desktop/Pokemon`. `first` is listed in `photos.csv`. `night` is the 22
+  unsleeved cards, listed from its file names' order (number order, front then
+  back, all upright), and stops unless there are exactly 44 JPEGs. Both
+  evaluation commands take `--set night`, and their night results have `night_`
+  in the file name
 - `python manage.py evaluate_identification --model MODEL`: names the building
   cards from their front photos and compares with `tcgdex_id` in `cards.csv`,
   saved to `evaluation/results_identify_build_MODEL.csv`. Each run costs money
   (about 17 cents with `claude-sonnet-5-6`, the default, and 1 cent with
   `claude-haiku-5-5`). The same rule on `--held-back` applies
+- `python manage.py evaluation_report`: the whole report, with errors, the range
+  that covers 90% of them, grade agreement and naming, sleeved cards apart. On
+  the building cards it checks centering and reads the saved naming results, so
+  it's free. `--held-back` is the final test: both sets, naming included (about
+  32 cents), run once and saved to `evaluation/report_held_back.txt`. Its rules
+  are in `evaluation/notes.md`. **Never run it until the owner says so**
 - `evaluation/notes.md`: dated results of the centering check and the card
   naming on real photos
 

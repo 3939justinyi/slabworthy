@@ -52,7 +52,8 @@ def evaluate(tmp_path, monkeypatch, fake_claude, fake_tcgdex):
 
     def run(**options):
         out = io.StringIO()
-        call_command("evaluate_identification", photos=tmp_path, stdout=out, **options)
+        options.setdefault("photos", tmp_path)
+        call_command("evaluate_identification", stdout=out, **options)
         return out.getvalue()
 
     run.folder = tmp_path
@@ -81,6 +82,26 @@ def test_a_right_card_is_scored_and_saved(evaluate):
     assert "best match right: 1 of 1" in output
     assert "right card in the list: 1 of 1" in output
     assert "average cost: $0.01100" in output
+
+
+def test_the_night_set_is_listed_from_its_file_names(evaluate):
+    night = evaluate.folder / "night"
+    night.mkdir()
+    # Card 43 takes the first two names, and only its front is a picture.
+    for number in range(4001, 4045):
+        (night / f"IMG_{number}.jpg").write_bytes(jpeg() if number == 4001 else b"")
+    write_csv(evaluate.folder / "split.csv", ["label", "group"], [["43", "build"]])
+    write_csv(
+        evaluate.folder / "cards.csv",
+        ["label", "tcgdex_id", "sleeve"],
+        [["43", "swsh3-136", "no"]],
+    )
+
+    output = evaluate(photo_set="night", photos=night)
+
+    assert "best match right: 1 of 1" in output
+    table_name = "results_identify_night_build_claude-sonnet-5-6.csv"
+    assert (evaluate.folder / table_name).exists()
 
 
 def test_the_model_can_be_chosen(evaluate, fake_claude):
@@ -137,3 +158,4 @@ def test_only_the_building_cards_run_unless_asked():
 
     assert options.held_back is False
     assert options.model == "claude-sonnet-5-6"
+    assert options.photo_set == "first"

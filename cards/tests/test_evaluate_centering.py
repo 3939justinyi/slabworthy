@@ -11,6 +11,7 @@ from django.core.management.base import CommandError
 from PIL import Image
 
 from cards.management.commands import evaluate_centering as command
+from evaluation import photo_sets
 
 from .test_centering import FRAME_GREEN, YELLOW, draw_card, jpeg, photograph
 
@@ -96,7 +97,8 @@ def evaluate(tmp_path, monkeypatch):
             if c["back"]:
                 (photos / f"{c['label']}b.jpg").write_bytes(c["back"])
         out = io.StringIO()
-        call_command("evaluate_centering", photos=photos, stdout=out, **options)
+        options.setdefault("photos", photos)
+        call_command("evaluate_centering", stdout=out, **options)
         return out.getvalue()
 
     run.folder, run.pictures = folder, tmp_path / "pictures"
@@ -197,7 +199,34 @@ def test_only_the_building_cards_run_unless_asked():
 
     assert options.held_back is False
     assert options.side == "front"
-    assert options.photos.parts[-2:] == ("Pokemon", "Photos taken on Iphone")
+    assert options.photo_set == "first"
+    assert options.photos is None
+    first, night = (photo_sets.FOLDERS[name] for name in ("first", "night"))
+    assert first.parts[-2:] == ("Pokemon", "Photos taken on Iphone")
+    assert night.parts[-2:] == ("Pokemon", "Photos at night")
+
+
+def test_the_night_set_is_listed_from_its_file_names(evaluate, upright, tmp_path):
+    night = tmp_path / "night"
+    night.mkdir()
+    # Card 43 takes the first two names. Only its front is a real picture, so
+    # opening any other night file would show as a refusal or a second row.
+    for number in range(4001, 4045):
+        (night / f"IMG_{number}.jpg").write_bytes(upright if number == 4001 else b"")
+
+    # Sleeved card 39 has no night photo, and no first photo is read.
+    evaluate(
+        card("39", None, sleeve="yes"),
+        card("43", None),
+        photo_set="night",
+        photos=night,
+    )
+
+    row = table(evaluate, "results_night_build.csv")
+    assert list(row) == ["43"]
+    assert float(row["43"]["left_right_off"]) <= 1
+    assert [p.name for p in (evaluate.pictures / "night").iterdir()] == ["43_front.jpg"]
+    assert not (evaluate.folder / "results_build.csv").exists()
 
 
 def test_two_looks_are_averaged(evaluate, upright):
@@ -266,8 +295,10 @@ def test_the_committed_tables_hold_building_cards_only():
         "results_build.csv": build,
         "results_back_build.csv": [label for label in build if label not in sleeved],
     }
+    for name in ("results_night_build.csv", "results_back_night_build.csv"):
+        expected[name] = expected["results_back_build.csv"]  # unsleeved only
 
     for name, labels in expected.items():
-        if (folder / name).exists():  # the backs haven't been run yet
+        if (folder / name).exists():  # not every set has been run
             rows = command.read_csv(folder / name)
             assert [row["label"] for row in rows] == labels, name

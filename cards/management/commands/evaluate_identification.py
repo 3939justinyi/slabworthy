@@ -1,9 +1,11 @@
 """Test naming a card from its front photo against evaluation/cards.csv.
 
 Each photo is read by Claude and looked up on TCGdex, and the best match is
-compared with the card's tcgdex_id. Only the building cards in
-evaluation/split.csv run, unless --held-back is given. Each run costs money. The
-table goes to evaluation/results_identify_build_MODEL.csv.
+compared with the card's tcgdex_id. --set night runs the photos taken at night.
+Only the building cards in evaluation/split.csv run, unless --held-back is
+given. Each run costs money. The table goes to
+evaluation/results_identify_build_MODEL.csv, or
+results_identify_night_build_MODEL.csv for the night set.
 """
 
 import csv
@@ -15,8 +17,9 @@ from statistics import mean
 from django.core.management.base import BaseCommand, CommandError
 
 from cards import claude, identify, tcgdex
+from evaluation import photo_sets
 
-from .evaluate_centering import EVALUATION, PHOTOS, cards_in, read_csv
+from .evaluate_centering import EVALUATION, cards_in, read_csv
 
 READ_FIELDS = ["name", "number", "set_size", "set_code", "stamp"]
 YES_NO_FIELDS = ["is_pokemon_card", "in_english"]
@@ -37,6 +40,7 @@ class Outcome:
     seconds: float = 0  # from the photo to the matches
     cost: float | None = None  # US dollars; unknown if the call failed
     problem: str = ""
+    unreachable: bool = False  # Claude or TCGdex didn't answer
 
     @property
     def best(self):
@@ -77,8 +81,10 @@ def run(outcome, photo_bytes, model):
         raise CommandError(str(error))  # every other card would fail too
     except claude.CardReaderError as error:
         outcome.problem = str(error)
+        outcome.unreachable = isinstance(error, (claude.Busy, claude.TimedOut))
     except tcgdex.TCGdexError:
         outcome.problem = "TCGdex couldn't be reached."
+        outcome.unreachable = True
     outcome.seconds = time.perf_counter() - started
     return outcome
 
@@ -143,6 +149,40 @@ def summary_lines(model, outcomes):
         yield f"  average cost: ${mean(costs):.5f}, ${sum(costs):.4f} in all"
 
 
+def plan(group, photo_set, folder):
+    """(Outcome, photo's path) for each card to name. Opens no photo."""
+    try:
+        names = photo_sets.photo_list(photo_set, folder, EVALUATION)
+    except ValueError as problem:
+        raise CommandError(str(problem))
+    cards = {r["label"]: r for r in read_csv(EVALUATION / "cards.csv")}
+    labels = photo_sets.in_set(photo_set, cards_in(group))
+    # Only these cards' files are ever opened.
+    missing = [
+        names[label]["front"]
+        for label in labels
+        if not (folder / names[label]["front"]).is_file()
+    ]
+    if missing:
+        raise CommandError(f"Not in {folder}: {', '.join(missing)}.")
+    return [
+        (
+            Outcome(label, cards[label]["sleeve"] == "yes", cards[label]["tcgdex_id"]),
+            folder / names[label]["front"],
+        )
+        for label in labels
+    ]
+
+
+def name_cards(jobs, model):
+    return [run(outcome, path.read_bytes(), model) for outcome, path in jobs]
+
+
+def table_path(group, photo_set, model):
+    tag = photo_sets.tag(photo_set, group)
+    return EVALUATION / f"results_identify_{tag}_{model}.csv"
+
+
 class Command(BaseCommand):
     help = "Test naming cards from their front photos. Each run costs money."
 
@@ -154,7 +194,14 @@ class Command(BaseCommand):
             help="which Claude model reads the cards",
         )
         parser.add_argument(
-            "--photos", type=Path, default=PHOTOS, help="the folder of phone photos"
+            "--set",
+            dest="photo_set",
+            choices=tuple(photo_sets.FOLDERS),
+            default="first",
+            help="which set of photos to name",
+        )
+        parser.add_argument(
+            "--photos", type=Path, help="the folder of phone photos, if moved"
         )
         parser.add_argument(
             "--held-back",
@@ -162,28 +209,14 @@ class Command(BaseCommand):
             help="run the held back cards instead of the building cards",
         )
 
-    def handle(self, *args, model, photos, held_back, **options):
+    def handle(self, *args, model, photos, photo_set, held_back, **options):
         if not claude.is_set_up():
             raise CommandError("Set CARD_ID_API_KEY first.")
         group = "held_back" if held_back else "build"
-        labels = cards_in(group)
-        # Only these cards' files are ever opened.
-        names = {r["label"]: r["front"] for r in read_csv(EVALUATION / "photos.csv")}
-        cards = {r["label"]: r for r in read_csv(EVALUATION / "cards.csv")}
-        missing = [
-            names[label] for label in labels if not (photos / names[label]).is_file()
-        ]
-        if missing:
-            raise CommandError(f"Not in {photos}: {', '.join(missing)}.")
+        folder = photos or photo_sets.FOLDERS[photo_set]
+        outcomes = name_cards(plan(group, photo_set, folder), model)
 
-        outcomes = []
-        for label in labels:
-            card = cards[label]
-            outcome = Outcome(label, card["sleeve"] == "yes", card["tcgdex_id"])
-            data = (photos / names[label]).read_bytes()
-            outcomes.append(run(outcome, data, model))
-
-        table = EVALUATION / f"results_identify_{group}_{model}.csv"
+        table = table_path(group, photo_set, model)
         write_table(table, outcomes)
         for line in table_lines(outcomes):
             self.stdout.write(line)

@@ -482,3 +482,74 @@ card, $0.17 in all.
 
 None of the 14 is a promo or a reprint, so neither the new wording nor the new
 reprint rules have been tried on a real card.
+
+## 2026-12-25: rules of the final test, written before it's run
+
+**What's tested.** The 15 held back cards: 11 unsleeved and 4 in sleeves. They're
+tested with both sets of photos:
+
+| Set | Photos of the held back cards |
+|---|---|
+| First | 15 fronts, and the backs of the 11 unsleeved cards |
+| Night, with a lamp | Fronts and backs of the 11 unsleeved cards |
+
+**How.** One command, `python manage.py evaluation_report --held-back`, with the
+code as committed before the run. Centering goes through the upload page's code,
+naming uses `claude-sonnet-5-6`, and the grade limits are the app's own. The hand
+measurements are the ones already saved.
+
+**Before the run.** The 44 night photos go in `Desktop/Pokemon/Photos at night`,
+in card number order, front then back. Every card must look upright in Finder, and
+a photo that doesn't is turned there. This is checked by eye: no held back photo
+goes through any code before the run.
+
+**It runs once.** The command saves its report to `report_held_back.txt`, and
+running it again only prints that file. If Claude or TCGdex can't be reached, it
+stops before saving or showing anything, and is started again. Everything else
+counts as it comes out, including refused photos and wrong names.
+
+**Nothing is changed afterwards to improve the numbers.** Not the check, the
+naming, the grade limits, the measurements, the photos, the split or the way
+anything is counted. If the check is improved later, these cards are no longer
+unseen, and any later number on them says so.
+
+**Whatever comes out gets published,** with the report and the result tables
+committed as they are.
+
+**How things are counted.**
+
+- **Error:** how far a ratio is from the hand-measured one, in points. A measured
+  photo gives two: left to right and top to bottom. A refused photo gives none and
+  is counted as refused.
+- **Within 2 points:** the share of ratios with an error of 2.0 or less.
+- **Error range:** the size that covers 90 percent of the errors, for unsleeved
+  fronts and backs separately, both sets together. The app will use this to say
+  when a card is too close to call.
+- **Grade agreement:** for each card with both sides measured, whether the highest
+  grade the app allows from its own widths is the one it allows from the hand
+  measurements, at PSA, Beckett and TAG.
+- **Naming:** whether the best match is the card's `tcgdex_id`.
+- **Sleeved cards** are reported separately.
+
+**What it can't show.** The two sets are the same cards, so twice the photos isn't
+twice the cards. With 11 unsleeved cards, the error range is a rough figure.
+
+## 2026-12-25: the report on the building cards
+
+The first run of `evaluation_report`, with the first set of photos and the naming
+results saved above. Nothing about the check or the naming changed. No held back
+photo was opened.
+
+| Unsleeved | Fronts | Backs |
+|---|---|---|
+| Measured | 10 of 11 | 11 of 11 |
+| Average, largest error | 1.0, 3.8 points | 0.8, 2.0 points |
+| Ratios within 2 points | 18 of 20 | 22 of 22 |
+| Error range | 1.8 points | 1.8 points |
+
+**Grades.** 10 cards had both sides measured. At each of PSA, Beckett and TAG, the
+app's highest grade was the hand measurements' on 8 of them. The two it got wrong
+are 56, a grade too high, and 65, a grade too low.
+
+All 3 sleeved fronts were refused. The best match was right on 11 of 11
+unsleeved and 3 of 3 sleeved cards.
