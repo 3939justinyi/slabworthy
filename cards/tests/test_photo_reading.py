@@ -54,9 +54,12 @@ def log_in(client, username):
     return user
 
 
-def made(user, count, created_at=None):
+def made(user, count, created_at=None, is_demo=False):
     """Earlier tries, by default just now."""
-    rows = [PhotoReading.objects.create(user=user, model="m") for _ in range(count)]
+    rows = [
+        PhotoReading.objects.create(user=user, model="m", is_demo=is_demo)
+        for _ in range(count)
+    ]
     if created_at:
         pks = [row.pk for row in rows]
         PhotoReading.objects.filter(pk__in=pks).update(created_at=created_at)
@@ -94,6 +97,8 @@ def test_the_photo_input_sits_above_the_search_boxes(client, user, fake_claude):
     assert "Try again</button>" in page
     assert "sent to Claude to be read. Slabworthy doesn't keep it." in page
     assert "autofocus" not in page
+    heading = page.index("<h2>Or search for a card</h2>")
+    assert page.index('type="file"') < heading < page.index('name="name"')
 
 
 def test_without_a_key_there_is_no_photo_input(client, user):
@@ -101,6 +106,7 @@ def test_without_a_key_there_is_no_photo_input(client, user):
 
     assert 'type="file"' not in page
     assert 'name="number"' in page and "autofocus" in page
+    assert "<h2>Search for a card</h2>" in page
 
 
 def test_the_best_match_comes_first_and_nothing_is_added(
@@ -131,6 +137,7 @@ def test_what_was_read_fills_the_search_boxes(client, user, fake_claude, tcgdex)
     assert 'name="name" value="Furret"' in page
     assert 'name="number" value="136"' in page
     assert "autofocus" not in page
+    assert "<h2>Not right? Fix it or search</h2>" in page
 
 
 def test_a_single_match_has_no_list_of_others(client, user, fake_claude, tcgdex):
@@ -182,6 +189,22 @@ def test_nothing_matching_is_said_and_the_boxes_filled(
 
     assert "No card matches what was read" in page
     assert 'name="name" value="Missingno"' in page
+
+
+def test_a_reprint_is_not_offered_on_its_name_alone(
+    client, user, fake_claude, tcgdex
+):
+    # The number couldn't be read and there's no stamp.
+    fake_claude.reading["number"] = ""
+    tcgdex.responses["sets/cel25cc"]["cards"] = [
+        {"id": "cel25cc-CC009", "localId": "CC009", "name": "Furret"}
+    ]
+
+    page = shown(upload(client))
+
+    assert "No card matches what was read" in page
+    assert "Best match" not in page and "cel25cc" not in page
+    assert 'name="name" value="Furret"' in page
 
 
 def test_tcgdex_being_down_keeps_what_was_read(client, user, fake_claude, tcgdex):
@@ -323,8 +346,49 @@ def test_the_limit_for_the_whole_site(client, user, fake_claude, tcgdex):
     assert PhotoReading.objects.count() == 100
 
 
+def test_all_demo_accounts_share_a_limit(client, fake_claude, tcgdex):
+    # 29 by demo accounts since deleted.
+    made(None, 29, is_demo=True)
+    log_in(client, DEMO_PREFIX + "abc")
+
+    assert "Best match" in shown(upload(client))
+    log_in(client, DEMO_PREFIX + "def")
+    refused(upload(client), "Demo accounts have read all the photos they can today.")
+
+    assert len(fake_claude.requests) == 1
+    assert PhotoReading.objects.count() == 30  # the refused try isn't recorded
+    # People with accounts of their own carry on.
+    log_in(client, "ash")
+    assert "Best match" in shown(upload(client))
+
+
+def test_yesterdays_demo_readings_do_not_count(client, fake_claude, tcgdex, clock):
+    made(None, 30, NEW_YORK_MIDNIGHT - timedelta(seconds=1), is_demo=True)
+    log_in(client, DEMO_PREFIX + "abc")
+
+    assert "Best match" in shown(upload(client))
+
+
+def test_a_row_remembers_a_demo_after_the_account_is_deleted(
+    client, fake_claude, tcgdex
+):
+    demo = log_in(client, DEMO_PREFIX + "abc")
+    upload(client)
+    log_in(client, "ash")
+    upload(client)
+
+    demo.delete()
+
+    rows = PhotoReading.objects.order_by("pk")
+    assert [(row.user_id is None, row.is_demo) for row in rows] == [
+        (True, True),
+        (False, False),
+    ]
+
+
 def test_the_numbers_are_as_agreed():
-    assert (readings.PER_PERSON, readings.PER_DEMO, readings.WHOLE_SITE) == (25, 3, 100)
+    assert (readings.PER_PERSON, readings.PER_DEMO) == (25, 3)
+    assert (readings.ALL_DEMOS, readings.WHOLE_SITE) == (30, 100)
 
 
 def test_the_day_starts_at_midnight_in_new_york(

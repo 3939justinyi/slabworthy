@@ -1,6 +1,7 @@
 {# The search boxes and their results. After a photo is read this is sent again, #}
 {# with the boxes filled in, and replaces the one on the page. #}
 <div id="card-search"{% if read %} hx-swap-oob="true"{% endif %}>
+  <h2>{% if read %}Not right? Fix it or search{% elif can_read_photos %}Or search for a card{% else %}Search for a card{% endif %}</h2>
   {# HTMX searches 400 ms after typing stops and cancels any older search. #}
   <form hx-get="{% url 'card_search' %}"
         hx-target="#results"

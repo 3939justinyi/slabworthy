@@ -94,11 +94,15 @@ def find_matches(reading):
         return new_cards + [card for card in matches if card not in new_cards]
 
     # Otherwise it may be a reprint. The stamp can be missed or misread, so both
-    # sets are always looked in, and a matching stamp only decides the order.
+    # sets are always looked in: a matching stamp puts its reprint first.
     first, last = [], []
     for stamp, (_, reprint_set) in ANNIVERSARY_SETS.items():
         group = first if reading.stamp == stamp else last
         group += _reprints(reprint_set, wanted)
+    # With no original to list it after, a reprint whose stamp wasn't read would
+    # be the best match on its name alone, so then there's no match.
+    if not first and not matches:
+        return []
     return first + matches + last
 
 

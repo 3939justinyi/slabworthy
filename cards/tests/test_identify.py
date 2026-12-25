@@ -91,7 +91,7 @@ def test_a_reprint_sets_own_numbers_are_ignored(tcgdex_has):
     # TCGdex's number 001 for the reprint isn't printed on any card.
     tcgdex_has(ANNIVERSARIES, [found("30th-c-001", "Charizard", "001")])
 
-    read = reading(name="Charizard", number="1", set_size="102")
+    read = reading(name="Charizard", number="1", set_size="102", stamp="25th")
 
     # Listed only as a reprint that might be it, after the other set's, and once.
     assert ids(read) == ["cel25cc-CC002", "30th-c-001"]
@@ -161,6 +161,21 @@ def test_a_promo_read_with_its_code_is_found(tcgdex_has):
     ]
     searches = [params for path, params in fake.calls if path == "cards"]
     assert searches[0]["localId"] == "eq:45|045"
+
+
+@pytest.mark.parametrize("number", ["", "199"])  # unreadable, or misread
+def test_with_no_original_and_no_stamp_a_reprint_is_not_a_match(tcgdex_has, number):
+    tcgdex_has(ANNIVERSARIES)
+
+    assert ids(reading(name="Charizard", number=number)) == []
+
+
+def test_a_reprint_never_comes_first_on_the_other_stamp(tcgdex_has):
+    # Only the 25th set has a Reshiram, and no original is found.
+    tcgdex_has(ANNIVERSARIES)
+
+    assert ids(reading(name="Reshiram", stamp="30th")) == []
+    assert ids(reading(name="Reshiram", stamp="25th")) == ["cel25cc-CC020"]
 
 
 def test_a_card_in_another_language_matches_nothing(tcgdex_has):

@@ -41,11 +41,20 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/collection.py`: every change to a user's collection
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
   `python manage.py load_sample_collection`, which also saves graded prices for
-  the three cards in `SAMPLE_CHECKS` (6 credits if they're over 7 days old)
+  the three cards in `SAMPLE_CHECKS` and for `PHOTO_CARD` (8 credits if they're
+  over 7 days old)
+- `cards/sample_photos/`: upright front and back photos of building card 62
+  (Zamazenta, `PHOTO_CARD`), 1400 pixels wide. In a demo, Add Card and that
+  card's check page have a button that posts `sample` instead of a file, and the
+  photo then goes through everything an upload does, limits included. **These are
+  the only photos that may be committed.** The repo is public, so a picture must
+  be made from pixels alone; `cards/tests/test_pictures.py` fails if any picture
+  in the repo holds metadata
+- A demo's My Collection starts with a "Things to try" list
 - `python manage.py update_prices`: the daily job. Saves today's raw price for
   every owned variant of every card in any collection, and refreshes the graded
-  prices of the `SAMPLE_CHECKS` cards when a week old. It never looks up graded
-  prices for any other card, and stops itself after an hour
+  prices of the `SAMPLE_CHECKS` cards and `PHOTO_CARD` when a week old. It never
+  looks up graded prices for any other card, and stops itself after an hour
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it, for `requests` and for the
   `httpx2` library under `anthropic`, and empties the API keys)
@@ -70,11 +79,13 @@ This is a portfolio project and the owner needs to be able to explain every file
   matches nothing. A card that fits `cel25` or `30th` by name, number and set
   size comes first, whatever the stamp. For any other card, a card of the same
   name in `cel25cc` or `30th-c` is always listed, because reprints print the
-  original's number: first if the stamp matches, otherwise last
+  original's number: first if the stamp matches, otherwise last. With no
+  original found and no reprint matching the stamp, there's no match
 - `cards/readings.py`: the daily limits on reading photos (25 a person, 3 a demo
-  account, 100 for the site, from midnight New York time). Every try is saved as
-  a `PhotoReading` before Claude is called, and the row outlives its user. The
-  admin shows each one's cost. The photo is never saved
+  account, 30 for all demo accounts together, 100 for the site, from midnight New
+  York time). Every try is saved as a `PhotoReading` before Claude is called, and
+  the row outlives its user, so it records `is_demo` itself. The admin shows each
+  one's cost. The photo is never saved
 - The top of Add Card takes a front photo (`card_from_photo` in `views.py`) and
   lists the matches as links to the usual add page, so nothing is added without
   a confirmation. It's hidden without `CARD_ID_API_KEY`

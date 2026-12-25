@@ -4,6 +4,28 @@
 
 {% block content %}
   <h1>My Collection</h1>
+  {% if is_demo %}
+    <article>
+      <strong>Things to try</strong>
+      <ul>
+        {% if can_read_photos %}
+          <li><a href="{% url 'add_card_search' %}">Name a card from a photo</a></li>
+        {% endif %}
+        {% if photo_item %}
+          <li><a href="{% url 'centering' photo_item.pk %}">Check {{ photo_item.card.name }}'s centering</a></li>
+        {% endif %}
+        {% if sample_items %}
+          <li>
+            Is grading worth it? Tap "Show graded prices" on
+            {% for item in sample_items %}
+              <a href="{% url 'item' item.pk %}#checks">{{ item.card.name }}</a>{% if forloop.revcounter == 2 %} or{% elif not forloop.last %},{% endif %}
+            {% endfor %}
+            <small>(sample numbers)</small>.
+          </li>
+        {% endif %}
+      </ul>
+    </article>
+  {% endif %}
   {% if has_cards %}
     <p>
       Total value: <strong>${{ value.total|floatformat:"2g" }}</strong>
@@ -12,16 +34,6 @@
       {% endif %}
     </p>
     {% include "cards/_shown_value.html" %}
-
-    {% if sample_items %}
-      <p>
-        Is grading worth it? Tap "Show graded prices" on
-        {% for item in sample_items %}
-          <a href="{% url 'item' item.pk %}#checks">{{ item.card.name }}</a>{% if forloop.revcounter == 2 %} or{% elif not forloop.last %},{% endif %}
-        {% endfor %}
-        <small>(sample numbers)</small>.
-      </p>
-    {% endif %}
 
     {# HTMX reloads only the results and puts the choices in the URL. #}
     <form method="get" action="{% url 'my_collection' %}"

@@ -19,6 +19,17 @@
       <button type="submit">Try again</button>
     </div>
   </form>
+  {% if is_demo %}
+    <form hx-post="{% url 'card_from_photo' %}"
+          hx-target="#photo-reader"
+          hx-swap="outerHTML"
+          hx-indicator="#photo-reader"
+          hx-disabled-elt="find button">
+      {% csrf_token %}
+      <input type="hidden" name="sample" value="1">
+      <button type="submit" class="secondary outline">No card with you? Use our sample photo</button>
+    </form>
+  {% endif %}
   <p class="uploading" aria-busy="true">Uploading and reading the card…</p>
 
   <div aria-live="polite">

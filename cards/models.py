@@ -380,6 +380,8 @@ class PhotoReading(models.Model):
         related_name="photo_readings",
     )
     created_at = models.DateTimeField("time", auto_now_add=True, db_index=True)
+    # Kept here because the account, and its name, may be deleted the same day.
+    is_demo = models.BooleanField("demo account", default=False)
     model = models.CharField(max_length=50)
     # Empty if Claude never answered.
     input_tokens = models.PositiveIntegerField(null=True, blank=True)

@@ -45,6 +45,11 @@ def test_visitor_sees_the_landing_page(client, db):
 
     assert "Know what your Pokémon cards are worth" in page
     assert "see whether grading at PSA, Beckett or TAG is worth the fee" in page
+    assert (
+        "names a card from a photo, measures its centering and tells you if "
+        "grading is worth the fee" in page
+    )
+    assert "Photograph a card's front to find it" in page
     assert "Coming soon" not in page
     assert f'<form method="post" action="{reverse("start_demo")}">' in page
     assert f'href="{reverse("signup")}"' in page
@@ -236,10 +241,10 @@ def test_command_changes_nothing_if_tcgdex_fails(db, two_card_sample, monkeypatc
     assert not User.objects.exists()
 
 
-def test_sample_list_is_about_25_distinct_cards():
+def test_sample_list_is_distinct_cards_in_every_condition():
     keys = [(card, variant, condition) for card, variant, condition, _ in demo.SAMPLE_CARDS]
 
-    assert len(keys) == len(set(keys)) == len({card for card, _, _ in keys}) == 25
+    assert len(keys) == len(set(keys)) == len({card for card, _, _ in keys}) == 26
     assert {condition for _, _, condition in keys} == set(CollectionItem.Condition.values)
 
 

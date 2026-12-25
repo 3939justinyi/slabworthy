@@ -20,7 +20,7 @@ def fetch(tcgdex_id):
 
 
 def save_sample_graded_prices(command, owner, get_card=None):
-    """Look up the cards with sample checks, for demo accounts to see.
+    """Look up graded prices for demo accounts to see: see graded_demo_items.
 
     Prices less than a week old are left alone, to save credits. update_prices
     uses this too, and passes get_card so a card isn't fetched twice.
@@ -30,7 +30,7 @@ def save_sample_graded_prices(command, owner, get_card=None):
         command.stdout.write(command.style.WARNING(message))
 
     standards = queries.centering_standards()
-    for item in queries.sample_checked_items(owner):
+    for item in queries.graded_demo_items(owner, demo.PHOTO_CARD):
         try:
             graded.look_up_if_stale(item, standards, get_card=get_card)
         except pricetracker.NotSetUp:

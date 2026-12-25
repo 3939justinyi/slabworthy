@@ -139,6 +139,20 @@ def sample_checked_items(user):
     return checked.distinct().order_by("card__name", "pk")
 
 
+def card_item(user, tcgdex_id):
+    """The user's first row of one card, or None."""
+    return user_items(user).filter(card__tcgdex_id=tcgdex_id).order_by("pk").first()
+
+
+def graded_demo_items(user, photo_card_id):
+    """The cards whose graded prices are kept for demo accounts to see.
+
+    Those with sample checks, and the one with sample photos.
+    """
+    wanted = Q(centering_checks__is_sample=True) | Q(card__tcgdex_id=photo_card_id)
+    return user_items(user).filter(wanted).distinct().order_by("card__name", "pk")
+
+
 def centering_check(item, visit):
     """The check saved from this opening of the page, or None.
 

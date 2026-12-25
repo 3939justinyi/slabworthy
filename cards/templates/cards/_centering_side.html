@@ -20,6 +20,18 @@
       <button type="submit">Try again</button>
     </div>
   </form>
+  {% if use_sample %}
+    <form hx-post="{% url 'centering_side' item.pk side %}"
+          hx-target="#side-{{ side }}"
+          hx-swap="outerHTML"
+          hx-indicator="#side-{{ side }}"
+          hx-disabled-elt="find button">
+      {% csrf_token %}
+      <input type="hidden" name="visit" value="{{ visit }}">
+      <input type="hidden" name="sample" value="1">
+      <button type="submit" class="secondary outline">No card with you? Use our sample {{ side }} photo</button>
+    </form>
+  {% endif %}
   <p class="uploading" aria-busy="true">Uploading and checking the {{ side }}…</p>
 
   <div aria-live="polite">

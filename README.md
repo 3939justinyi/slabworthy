@@ -2,14 +2,14 @@
 
 Slabworthy is a web app for tracking a Pokémon card collection: add cards from
 the TCGdex catalog with their variant and condition, and see what they're worth
-at TCGplayer market prices. Each card also has a centering check from phone
-photos, which are never written to disk, shows the highest grade that centering
-allows at PSA, Beckett and TAG, and estimates whether grading the card is worth
-the fee.
+at TCGplayer market prices. A photo of a card's front is enough to find it. Each
+card also has a centering check from phone photos, which shows the highest grade
+that centering allows at PSA, Beckett and TAG, and estimates whether grading the
+card is worth the fee. Uploaded photos are never written to disk.
 
 **Live: <https://slabworthy-production.up.railway.app>** (the demo button needs
-no sign up). In the demo, follow the "Is grading worth it?" links above the cards
-and tap "Show graded prices".
+no sign up). In the demo, start with the "Things to try" list above the cards. It
+needs no card of your own: a button uses our photos of one instead.
 
 <img src="docs/demo-collection.jpg" width="320" alt="The demo collection on a phone-width screen">
 
@@ -33,7 +33,7 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"  # paste into .env 
 
 python manage.py migrate
 python manage.py load_sample_collection  # optional: needed for the demo button
-# With a price key, this also spends 6 credits on graded prices for the demo.
+# With a price key, this also spends 8 credits on graded prices for the demo.
 python manage.py runserver
 ```
 
@@ -49,8 +49,8 @@ It asks TCGdex once for each card in anyone's collection and saves today's raw
 price for every variant someone owns. Cards that already have today's prices are
 skipped, so a second run is cheap. A card that fails doesn't stop the others; the
 command exits with an error only if every card it tried failed, and stops itself
-after an hour. It also refreshes the graded prices of the demo's three sample
-cards once they're a week old (at most 6 credits a week), and never looks up
+after an hour. It also refreshes the graded prices of four of the demo's sample
+cards once they're a week old (at most 8 credits a week), and never looks up
 graded prices for any other card. On Railway it's meant to run once a day as a
 cron service.
 
@@ -63,7 +63,54 @@ pytest --live  # also checks the real APIs still behave as the code expects
 
 Graded prices need a free key from
 [Pokémon Price Tracker](https://www.pokemonpricetracker.com/api) in `.env` as
-`PRICE_TRACKER_API_KEY`. Everything else works without it.
+`PRICE_TRACKER_API_KEY`. Naming a card from a photo needs a Claude API key as
+`CARD_ID_API_KEY`. Everything else works without them.
+
+## Naming a card from a photo
+
+Claude only reads what's printed: the name, the number, the set size, the set
+code and any 25th or 30th anniversary stamp. Anything it can't read is left
+empty, never guessed. It never says which card it is. Our code finds that on
+TCGdex ([`cards/identify.py`](cards/identify.py)), by rules that can be followed
+and tested: every card with that number whose name matches, with the set size and
+then the set code deciding the order. The matches are listed, and nothing is added
+until you confirm one. The photo is sent upright, shrunk and without metadata,
+and isn't kept.
+
+### Why Sonnet rather than Haiku
+
+I compared `claude-sonnet-5-6` and `claude-haiku-5-5` on the same 14 photos. Both
+led to the right card every time, but Haiku misread the stamp on 4 of the 12
+stamped cards, and Sonnet read all 12 right. The stamp is what tells a reprint
+from its original, so I chose Sonnet, though it costs about 20 times as much
+([`evaluation/notes.md`](evaluation/notes.md)).
+
+### Reprints
+
+The 25th and 30th anniversary reprints print the original card's number, so the
+number can't tell them apart.
+
+- A card that fits a set of new anniversary cards by name, number and set size is
+  that card, whatever stamp was read.
+- Otherwise a reprint with the same name is always listed: first if its stamp was
+  read, and last, after the originals, if it wasn't.
+- With no original found, only a reprint whose own stamp was read is offered.
+  Without one the answer is that nothing matches, with what was read left in the
+  search boxes to fix.
+
+### Limits and cost
+
+A photo costs about 1.2 cents to read. Each day, from midnight New York time, a
+person gets 25 readings, a demo account 3, all demo accounts together 30, and the
+whole site 100, so a day costs about $1.25 at most. A try is recorded before
+Claude is called and counts even if it fails.
+
+### How well it works
+
+The best match was right on 14 of 14 building cards. The 15 held back cards
+haven't been run yet, so that is not a test on unseen cards. All 14 are in
+English, 12 are from one set and none is a reprint, which means the reprint rules
+have only been tried on made-up readings.
 
 ## Is grading worth it?
 
@@ -104,6 +151,12 @@ The answer is the first of these that applies
   it has no password, and it needs no call to TCGdex. Limits are 5 an hour per
   address and 100 at once, and day-old accounts are deleted when a new one is
   made ([`cards/demo.py`](cards/demo.py)).
+- **Trying the photo features with no card.** A demo account can use our front
+  and back photos of one card. They go through the same code as an upload,
+  including the real call to Claude and its limits. They're the only photos in
+  the repo, copied from the pixels alone, and a test fails if any picture here
+  holds metadata such as a location
+  ([`cards/tests/test_pictures.py`](cards/tests/test_pictures.py)).
 - **A demo of the grading answer that costs nothing per visitor.** Three sample
   cards come with a centering check whose numbers are made up, and labelled
   "Sample numbers" wherever they show. `load_sample_collection` saves their
@@ -114,7 +167,7 @@ The answer is the first of these that applies
   address pair, so a stranger guessing passwords can't lock you out
   ([`cards/security.py`](cards/security.py)).
 - **Spending 100 credits a day.** A graded price lookup costs 2, so one happens
-  only when someone taps the button, or for the three sample cards in the daily
+  only when someone taps the button, or for four sample cards in the daily
   job. Its answer is reused for a week (including "nothing found"), one answer
   serves every variant sharing a TCGplayer product, and demo accounts never cause
   one ([`cards/graded.py`](cards/graded.py)).

@@ -30,7 +30,14 @@ from . import (
     worth,
 )
 from .collection import add_to_collection, save_centering, save_label, update_item
-from .demo import TooManyDemos, create_demo_account, is_demo
+from .demo import (
+    PHOTO_CARD,
+    TooManyDemos,
+    create_demo_account,
+    has_sample_photos,
+    is_demo,
+    sample_photo,
+)
 from .forms import (
     AddCardForm,
     CollectionFilterForm,
@@ -113,7 +120,10 @@ def my_collection(request):
         context["swap_shown_value"] = True
         return render(request, "cards/_collection_results.html", context)
     if is_demo(request.user):
+        # For the "Things to try" list.
         context["sample_items"] = queries.sample_checked_items(request.user)
+        context["photo_item"] = queries.card_item(request.user, PHOTO_CARD)
+        context["can_read_photos"] = claude.is_set_up()
     context["value"] = queries.collection_value(request.user)
     context["has_cards"] = queries.user_items(request.user).exists()
     return render(request, "cards/my_collection.html", context)
@@ -196,6 +206,7 @@ def centering_page(request, pk):
         "thin_top": item.card.supertype in grading.THIN_TOP,
         "label_length": CenteringCheck.LABEL_LENGTH,
         "next": _return_url(request),
+        "use_sample": has_sample_photos(request.user, item),
     }
     return render(request, "cards/centering.html", context)
 
@@ -214,7 +225,8 @@ def centering_side(request, pk, side):
     if visit is None:
         return HttpResponseBadRequest("Reload the page and try again.")
 
-    photo, refusal = _uploaded_photo(request)
+    use_sample = has_sample_photos(request.user, item)
+    photo, refusal = _photo(request, side, use_sample)
     if photo is None:
         result = photo_check.Result(refusal=refusal)
     else:
@@ -236,6 +248,7 @@ def centering_side(request, pk, side):
         # The grades take both sides, so each upload replaces them too.
         "grades": _grades(item, sides, queries.centering_standards()),
         "swap_grades": True,
+        "use_sample": use_sample,
     }
     response = render(request, "cards/_centering_side.html", context)
     if result.found:
@@ -243,6 +256,19 @@ def centering_side(request, pk, side):
         # was typed before there was a check to put it on.
         response["HX-Trigger"] = "check-saved"
     return response
+
+
+def _photo(request, side, sample_allowed):
+    """(the photo's bytes, "") or (None, why it was refused).
+
+    A demo can send "sample" instead of a file, to use our photo of that side.
+    From here on it's treated as an upload is.
+    """
+    if "sample" in request.POST:
+        if not sample_allowed:
+            raise Http404("There's no sample photo here.")
+        return sample_photo(side), ""
+    return _uploaded_photo(request)
 
 
 def _uploaded_photo(request):
@@ -374,7 +400,7 @@ def card_from_photo(request):
     Nothing is added here. Problems are still a 200, because HTMX doesn't display
     error responses.
     """
-    photo, refusal = _uploaded_photo(request)
+    photo, refusal = _photo(request, "front", is_demo(request.user))
     if photo is None:
         context = {"problem": refusal}
     else:

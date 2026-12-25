@@ -73,12 +73,13 @@ class PhotoReadingAdmin(admin.ModelAdmin):
     list_display = [
         "created_at",
         "user",
+        "is_demo",
         "model",
         "input_tokens",
         "output_tokens",
         "cost_usd",
     ]
-    list_filter = ["model", "created_at"]
+    list_filter = ["is_demo", "model", "created_at"]
     search_fields = ["user__username"]
 
     @admin.display(description="cost (USD)")

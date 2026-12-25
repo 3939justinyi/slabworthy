@@ -1,7 +1,7 @@
 """Save today's raw price of every card someone owns. Railway runs it once a day.
 
-It also keeps the graded prices of the demo's sample cards less than a week old,
-and never looks up graded prices for any other card.
+It also keeps the graded prices of the demo's sample checks and sample photo card
+less than a week old, and never looks up graded prices for any other card.
 """
 
 import logging

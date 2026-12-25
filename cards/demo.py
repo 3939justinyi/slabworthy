@@ -7,6 +7,7 @@ colons, so no real person can have one of these names.
 import secrets
 import uuid
 from datetime import timedelta
+from pathlib import Path
 
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
@@ -23,6 +24,11 @@ DEMO_LIFETIME = timedelta(days=1)
 MAX_DEMO_ACCOUNTS = 100
 DEMOS_PER_IP = 5
 DEMO_LIMIT_WINDOW = timedelta(hours=1)
+
+# The card a demo can try both photo features on without owning a card: a real
+# front and back, saved in sample_photos/ with no metadata.
+PHOTO_CARD = "30th-107"  # Zamazenta, 30th Celebration
+SAMPLE_PHOTOS = Path(__file__).parent / "sample_photos"
 
 # (TCGdex ID, variant, condition, quantity)
 SAMPLE_CARDS = [
@@ -51,6 +57,7 @@ SAMPLE_CARDS = [
     ("sv03.5-006", "holo", "NM", 1),  # Charizard ex
     ("sv06-167", "holo", "LP", 2),  # Legacy Energy
     ("sv08-238", "holo", "NM", 1),  # Pikachu ex, Surging Sparks
+    (PHOTO_CARD, "normal", "NM", 1),  # Zamazenta: has sample photos
 ]
 
 
@@ -189,6 +196,16 @@ def _copy_checks(sample, copies):
 
 def is_demo(user):
     return user.get_username().startswith(DEMO_PREFIX)
+
+
+def has_sample_photos(user, item):
+    """Whether this check page offers our photos in place of an upload."""
+    return is_demo(user) and item.card.tcgdex_id == PHOTO_CARD
+
+
+def sample_photo(side):
+    """The bytes of the "front" or "back" sample photo."""
+    return (SAMPLE_PHOTOS / f"zamazenta_{side}.jpg").read_bytes()
 
 
 def demo_flag(request):
