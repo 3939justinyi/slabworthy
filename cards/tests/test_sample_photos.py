@@ -209,7 +209,8 @@ def test_a_demo_starts_with_things_to_try(client, visitor, settings):
 
     page = shown(client.get(reverse("my_collection")))
 
-    assert page.index("Things to try") < page.index("Total value")
+    assert page.index('class="total-value"') < page.index("Things to try")
+    assert page.index("Things to try") < page.index('name="search"')
     assert f'<a href="{reverse("add_card_search")}">Name a card from a photo</a>' in page
     centering = reverse("centering", args=[item_of(visitor).pk])
     assert f"<a href=\"{centering}\">Check Zamazenta's centering</a>" in page

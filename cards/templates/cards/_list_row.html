@@ -1,0 +1,21 @@
+{# One entry in the list, as one link. Needs item and newest_price_date. #}
+<a class="list-row" href="{% url 'item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">
+  <span class="pocket">
+    {% if item.card.image_url %}
+      <img src="{{ item.card.image_url }}/low.webp" alt="" width="245" height="337" loading="lazy">
+    {% else %}
+      <span class="no-image"></span>
+    {% endif %}
+  </span>
+  <span>
+    <strong>{{ item.card.name }}{% if item.quantity > 1 %} <span class="copies"><span class="for-screen-readers">Quantity </span>×{{ item.quantity }}</span>{% endif %}</strong>
+    {{ item.card.set_name }} {{ item.card.number }}, {% if item.variant == "firstEdition" or item.variant == "wPromo" %}{{ item.get_variant_display }}{% else %}{{ item.get_variant_display|lower }}{% endif %}
+  </span>
+  <span class="list-price">
+    <strong>{% if item.price is None %}No price{% else %}${{ item.price|floatformat:"2g" }}{% if item.quantity > 1 %} <small>each</small>{% endif %}{% endif %}</strong>
+    {{ item.get_condition_display }}
+    {% if item.price_date and item.price_date < newest_price_date %}
+      <br>as of {{ item.price_date|date:"M j, Y" }}
+    {% endif %}
+  </span>
+</a>

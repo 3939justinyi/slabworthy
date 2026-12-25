@@ -1,0 +1,10 @@
+{# The three entries worth the most and everything else, as parts of the total. #}
+<div class="value-bar" role="img"
+     aria-label="{% for part in value_bar.top %}{{ part.name }} {% if forloop.first %}is {{ part.percent|floatformat:0 }} percent of the value{% else %}{{ part.percent|floatformat:0 }}{% endif %}, {% endfor %}and {{ value_bar.others }} more entr{{ value_bar.others|pluralize:"y,ies" }} {{ value_bar.others_percent|floatformat:0 }}">
+  {% for part in value_bar.top %}<span style="flex-grow: {{ part.percent }}"></span>{% endfor %}
+  <span style="flex-grow: {{ value_bar.others_percent }}"></span>
+</div>
+<div class="value-names" aria-hidden="true">
+  {% for part in value_bar.top %}<span style="flex-grow: {{ part.percent }}">{{ part.name }}</span>{% endfor %}
+  <span style="flex-grow: {{ value_bar.others_percent }}">{{ value_bar.others }} more entr{{ value_bar.others|pluralize:"y,ies" }}</span>
+</div>

@@ -1,0 +1,22 @@
+{# One entry in the binder: the card in its pocket, its price on a sticker. #}
+{# The whole pocket is one link. Needs item and newest_price_date. #}
+<a class="pocket-card" href="{% url 'item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">
+  <span class="pocket">
+    {% if item.card.image_url %}
+      <img src="{{ item.card.image_url }}/low.webp" alt="" width="245" height="337" loading="lazy">
+    {% else %}
+      <span class="no-image">No image</span>
+    {% endif %}
+    {% if item.quantity > 1 %}
+      <span class="sticker copies"><span class="for-screen-readers">Quantity </span>×{{ item.quantity }}</span>
+    {% endif %}
+    <span class="sticker">{% if item.price is None %}No price{% else %}${{ item.price|floatformat:"2g" }}{% if item.quantity > 1 %} each{% endif %}{% endif %}</span>
+  </span>
+  <span class="caption">
+    <strong>{{ item.card.name }}</strong>
+    <span class="set-line"><span>{{ item.card.set_name }}</span> {{ item.card.number }}</span>
+    {% if item.price_date and item.price_date < newest_price_date %}
+      <span>as of {{ item.price_date|date:"M j, Y" }}</span>
+    {% endif %}
+  </span>
+</a>

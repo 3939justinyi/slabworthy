@@ -38,6 +38,15 @@ SORT_CHOICES = [
     ("condition", "Condition: Near Mint first"),
     ("card_type", "Card type: Pokémon, Trainer, Energy"),
 ]
+# The same choices in a few words, for the control beside the List and Binder
+# tabs.
+SHORT_SORT_NAMES = {
+    "newest": "Newest first",
+    "price_high": "Highest price",
+    "price_low": "Lowest price",
+    "condition": "Condition",
+    "card_type": "Card type",
+}
 
 
 def user_items(user):
@@ -126,6 +135,43 @@ def value_of(items):
 def collection_value(user):
     """value_of the user's whole collection."""
     return value_of(collection_items(user))
+
+
+def collection_summary(user):
+    """What the top of My Collection says about the whole collection, besides its
+    total.
+
+    entries: how many there are. newest_price_date: or None with no prices.
+    value_bar: the three entries worth the most and then everything else, as
+    percentages of the value, or None when fewer than four have a price.
+    """
+    items = list(collection_items(user, sort="price_high"))
+    priced = [item for item in items if item.price is not None]
+    summary = {
+        "entries": len(items),
+        "newest_price_date": max((item.price_date for item in priced), default=None),
+        "value_bar": None,
+    }
+    # An entry is worth all its copies, so this isn't the order of the prices.
+    worth = sorted(
+        ((item.price * item.quantity, item.card.name) for item in priced),
+        key=lambda entry: (-entry[0], entry[1]),
+    )
+    total = sum(value for value, _ in worth)
+    if len(worth) < 4 or not total:
+        return summary
+
+    def percent(value):
+        return float(round(100 * value / total, 1))
+
+    summary["value_bar"] = {
+        "top": [
+            {"name": name, "percent": percent(value)} for value, name in worth[:3]
+        ],
+        "others": len(items) - 3,
+        "others_percent": percent(total - sum(value for value, _ in worth[:3])),
+    }
+    return summary
 
 
 def owned_types(user):

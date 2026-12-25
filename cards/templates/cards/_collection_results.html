@@ -1,36 +1,42 @@
-{% if swap_shown_value %}
+{% if swap_above %}
   {% include "cards/_shown_value.html" %}
+  <span id="sort-name" hx-swap-oob="true">{{ sort_name }}</span>
 {% endif %}
-{% if form.errors %}
-  <p role="alert">Some filters weren't valid and were ignored.</p>
-{% endif %}
-{% if items %}
-  <p><small>{{ items|length }} {{ items|length|pluralize:"entry,entries" }}{% if is_filtered %} matching{% endif %}</small></p>
-  <div class="card-grid">
-    {% for item in items %}
-      <a class="card-link" href="{% url 'item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">
-      <article>
-        {% if item.card.image_url %}
-          <img src="{{ item.card.image_url }}/low.webp" alt="{{ item.card.name }}" width="245" height="337" loading="lazy">
-        {% else %}
-          <div><em>No image</em></div>
-        {% endif %}
-        <strong>{{ item.card.name }}</strong><br>
-        <small>
-          {{ item.card.set_name }}<br>
-          {{ item.get_variant_display }} · {{ item.get_condition_display }}<br>
-          Quantity: {{ item.quantity }}<br>
-          {% if item.price is None %}
-            No price
-          {% else %}
-            ${{ item.price|floatformat:"2g" }} each<br>
-            <small>as of {{ item.price_date|date:"M j, Y" }}</small>
-          {% endif %}
-        </small>
-      </article>
-      </a>
-    {% endfor %}
+{# A binder page with its punched holes. The list sits on the same page. #}
+<section class="binder-page" aria-label="{% if view == "binder" %}Page {{ page.number }} of {{ page.paginator.num_pages }}{% else %}{{ items|length }} entr{{ items|length|pluralize:"y,ies" }}{% endif %}">
+  <span class="hole" aria-hidden="true"></span>
+  <span class="hole" aria-hidden="true"></span>
+  <span class="hole" aria-hidden="true"></span>
+  {% if not items %}
+    <p>No cards match.</p>
+  {% elif view == "list" %}
+    <div class="card-list">
+      {% for item in items %}{% include "cards/_list_row.html" %}{% endfor %}
+    </div>
+  {% else %}
+    <div class="pockets">
+      {% for item in page %}{% include "cards/_pocket.html" %}{% endfor %}
+      {% for empty in empty_pockets %}
+        <div class="pocket-card" aria-hidden="true"><span class="pocket empty"></span><span class="caption">&nbsp;<br>&nbsp;</span></div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% if view == "binder" and page.paginator.num_pages > 1 %}
+  {# Each link keeps the search and filters in the URL and changes the page. #}
+  <div class="pager">
+    {% if page.has_previous %}
+      {% querystring page=page.previous_page_number as previous %}
+      <a class="turn" href="{{ previous }}" hx-get="{{ previous }}" hx-target="#results" hx-push-url="true" aria-label="Previous page">{% include "icons/previous.html" %}</a>
+    {% else %}
+      <button type="button" class="turn" disabled aria-label="Previous page">{% include "icons/previous.html" %}</button>
+    {% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}
+      {% querystring page=page.next_page_number as next %}
+      <a class="turn" href="{{ next }}" hx-get="{{ next }}" hx-target="#results" hx-push-url="true" aria-label="Next page">{% include "icons/next.html" %}</a>
+    {% else %}
+      <button type="button" class="turn" disabled aria-label="Next page">{% include "icons/next.html" %}</button>
+    {% endif %}
   </div>
-{% else %}
-  <p>No cards match.</p>
 {% endif %}

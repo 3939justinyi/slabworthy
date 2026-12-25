@@ -150,7 +150,7 @@ def test_demo_accounts_do_not_see_or_change_each_others_cards(sample):
     assert rows(sample) == original
     assert rows(start_demo(Client())) == original  # the next visitor
     page = second.get(reverse("my_collection")).content.decode()
-    assert "Quantity: 99" not in page
+    assert "×99" not in page
     assert second.get(reverse("item", args=[pikachu.pk])).status_code == 404
 
 

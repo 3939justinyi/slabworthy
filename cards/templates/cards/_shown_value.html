@@ -1,9 +1,16 @@
-{# Always present, even when empty, so HTMX has something to replace. #}
-<p id="shown-value"{% if swap_shown_value %} hx-swap-oob="true"{% endif %}>
-  {% if shown_value %}
-    Value of cards shown: <strong>${{ shown_value.total|floatformat:"2g" }}</strong>
-    {% if shown_value.unpriced %}
-      <br><small>{{ shown_value.unpriced }} shown card{{ shown_value.unpriced|pluralize }} with no price left out.</small>
-    {% endif %}
+{# What the search and filters found. Always present, even when empty, so HTMX #}
+{# has something to replace. #}
+<div id="shown-value"{% if swap_above %} hx-swap-oob="true"{% endif %}>
+  {% if form.errors %}
+    <p role="alert">Some filters weren't valid and were ignored.</p>
   {% endif %}
-</p>
+  {% if shown_value %}
+    <p>
+      {{ items|length }} {{ items|length|pluralize:"entry,entries" }} matching.
+      Value of cards shown: <strong>${{ shown_value.total|floatformat:"2g" }}</strong>
+      {% if shown_value.unpriced %}
+        <br><small>{{ shown_value.unpriced }} shown card{{ shown_value.unpriced|pluralize }} with no price left out.</small>
+      {% endif %}
+    </p>
+  {% endif %}
+</div>

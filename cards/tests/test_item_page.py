@@ -51,9 +51,10 @@ def test_a_tile_opens_the_card_and_holds_nothing_to_press(client, item):
 
     link = f'href="{reverse("item", args=[item.pk])}?next=%2Fcollection%2F%3Fsearch%3Dpika"'
     assert link in page
-    assert "Quantity: 3" in page
+    assert "×3" in page
     assert "$12.00 each" in page
-    tile = page[page.index('class="card-link"') : page.index("</article>")]
+    start = page.index('class="pocket-card"')
+    tile = page[start : page.index("</a>", start)]
     for thing in ("<button", "<a ", "<input", "Check centering", "Edit", "Remove"):
         assert thing not in tile
 

@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
+from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -50,6 +51,8 @@ from .forms import (
 )
 from .models import CenteringCheck
 from .security import client_ip
+
+POCKETS_A_PAGE = 9  # in the binder
 
 
 def healthz(request):
@@ -126,24 +129,40 @@ def my_collection(request):
     filters = form.filters()
     items = queries.collection_items(request.user, **filters)
     is_filtered = any(name != "sort" for name in filters)
+    asked = form.cleaned_data.get("view")
+    view = look.chosen_view(request, asked)
     context = {
         "form": form,
-        "items": items,
+        "items": items,  # every match, which the list shows
+        "view": view,
+        "sort_name": form.sort_name(),
         "is_filtered": is_filtered,
         "shown_value": queries.value_of(items) if is_filtered else None,
     }
+    if view == "binder":
+        # A page number that's out of range or isn't one still shows a page.
+        page = Paginator(items, POCKETS_A_PAGE).get_page(request.GET.get("page"))
+        context["page"] = page
+        # Empty pockets keep the pager still on a last page that isn't full.
+        if page.paginator.num_pages > 1:
+            context["empty_pockets"] = range(POCKETS_A_PAGE - len(page))
+    context |= queries.collection_summary(request.user)
+
     if request.headers.get("HX-Request"):
-        # The fragment also replaces the "cards shown" value above the form.
-        context["swap_shown_value"] = True
-        return render(request, "cards/_collection_results.html", context)
-    if is_demo(request.user):
-        # For the "Things to try" list.
-        context["sample_items"] = queries.sample_checked_items(request.user)
-        context["photo_item"] = queries.card_item(request.user, PHOTO_CARD)
-        context["can_read_photos"] = claude.is_set_up()
-    context["value"] = queries.collection_value(request.user)
-    context["has_cards"] = queries.user_items(request.user).exists()
-    return render(request, "cards/my_collection.html", context)
+        # The fragment also replaces what's above the results and depends on them.
+        context["swap_above"] = True
+        response = render(request, "cards/_collection_results.html", context)
+    else:
+        if is_demo(request.user):
+            # For the "Things to try" list.
+            context["sample_items"] = queries.sample_checked_items(request.user)
+            context["photo_item"] = queries.card_item(request.user, PHOTO_CARD)
+            context["can_read_photos"] = claude.is_set_up()
+        context["value"] = queries.collection_value(request.user)
+        response = render(request, "cards/my_collection.html", context)
+    if asked:
+        look.remember(response, look.VIEW_COOKIE, asked)
+    return response
 
 
 def _return_url(request):

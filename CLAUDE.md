@@ -47,9 +47,17 @@ This is a portfolio project and the owner needs to be able to explain every file
   is the same links moved by CSS. There's no Guide link until that page exists.
   Icons are in `templates/icons/` as `.html`, because `test_pictures.py` refuses
   `.svg` files
-- `cards/look.py`: light or dark mode, in a cookie. Until the header's button is
-  used the page follows the phone: both buttons are sent and CSS shows one. The
-  check page has no button, because reloading would clear the photos
+- `cards/look.py`: light or dark mode, and My Collection's view, each in a
+  cookie. Until the header's button is used the page follows the phone: both
+  buttons are sent and CSS shows one. The check page has no button, because
+  reloading would clear the photos
+- My Collection: the total, a bar for the three entries worth the most (only
+  with four or more priced), then the cards as a Binder (nine pockets a page,
+  the default) or a List (all on one page). The search form holds the view, sort
+  and filters, so they're all in the URL; the page number isn't in it, so any
+  change goes back to page 1. HTMX only honors the first trigger named for an
+  event, so `hx-trigger` has one per event. A quantity shows only above 1, and a
+  card's price date only when it's older than the one at the top
 - `cards/queries.py`: every read of a user's collection
 - `cards/collection.py`: every change to a user's collection
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
@@ -63,7 +71,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   the only photos that may be committed.** The repo is public, so a picture must
   be made from pixels alone; `cards/tests/test_pictures.py` fails if any picture
   in the repo holds metadata
-- A demo's My Collection starts with a "Things to try" list
+- A demo's My Collection has a "Things to try" list between the value bar and
+  the search box
 - `python manage.py update_prices`: the daily job. Saves today's raw price for
   every owned variant of every card in any collection, and refreshes the graded
   prices of the `SAMPLE_CHECKS` cards and `PHOTO_CARD` when a week old. It never

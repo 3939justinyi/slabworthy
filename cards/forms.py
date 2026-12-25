@@ -3,9 +3,9 @@ import io
 from django import forms
 from PIL import Image
 
-from . import photo_rules
+from . import look, photo_rules
 from .models import CenteringCheck, CollectionItem, Variant
-from .queries import SORT_CHOICES
+from .queries import SHORT_SORT_NAMES, SORT_CHOICES
 
 
 class AddCardForm(forms.Form):
@@ -25,7 +25,9 @@ class AddCardForm(forms.Form):
 
 
 class CollectionFilterForm(forms.Form):
-    """The search, sort and filter boxes. Values arrive in the page's URL."""
+    """The search, sort and filter boxes and the List or Binder choice. Values
+    arrive in the page's URL.
+    """
 
     search = forms.CharField(label="Search by name", required=False)
     sort = forms.ChoiceField(choices=SORT_CHOICES, required=False)
@@ -41,6 +43,7 @@ class CollectionFilterForm(forms.Form):
     )
     min_price = forms.DecimalField(label="Min price ($)", min_value=0, required=False)
     max_price = forms.DecimalField(label="Max price ($)", min_value=0, required=False)
+    view = forms.ChoiceField(choices=[(v, v) for v in look.VIEWS], required=False)
 
     def __init__(self, *args, types, **kwargs):
         super().__init__(*args, **kwargs)
@@ -53,8 +56,13 @@ class CollectionFilterForm(forms.Form):
         return {
             name: value
             for name, value in self.cleaned_data.items()
-            if value not in (None, "")
+            # The view changes how cards look, not which ones are shown.
+            if name != "view" and value not in (None, "")
         }
+
+    def sort_name(self):
+        """The current sort in a few words. Call filters() first."""
+        return SHORT_SORT_NAMES[self.cleaned_data.get("sort") or "newest"]
 
 
 class EditItemForm(forms.Form):

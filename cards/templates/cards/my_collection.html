@@ -3,7 +3,20 @@
 {% block title %}My Collection{% endblock %}
 
 {% block content %}
-  <h1>My Collection</h1>
+  <div class="total">
+    <h1>My Collection</h1>
+    {% if entries %}
+      <p class="total-value">${{ value.total|floatformat:"2g" }}</p>
+      {% if value_bar %}{% include "cards/_value_bar.html" %}{% endif %}
+      <p class="price-note">
+        {% if newest_price_date %}Prices as of {{ newest_price_date|date:"M j, Y" }}.{% endif %}
+        {% if value.unpriced %}
+          {{ value.unpriced }} card{{ value.unpriced|pluralize }} with no price left out.
+        {% endif %}
+      </p>
+    {% endif %}
+  </div>
+
   {% if is_demo %}
     <article>
       <strong>Things to try</strong>
@@ -26,36 +39,48 @@
       </ul>
     </article>
   {% endif %}
-  {% if has_cards %}
-    <p>
-      Total value: <strong>${{ value.total|floatformat:"2g" }}</strong>
-      {% if value.unpriced %}
-        <br><small>{{ value.unpriced }} card{{ value.unpriced|pluralize }} with no price left out.</small>
-      {% endif %}
-    </p>
-    {% include "cards/_shown_value.html" %}
 
-    {# HTMX reloads only the results and puts the choices in the URL. #}
-    <form method="get" action="{% url 'my_collection' %}"
+  {% if entries %}
+    {# HTMX reloads only the results and puts the choices in the URL. Typing #}
+    {# waits for a pause, and the lists and tabs go at once. That's one trigger #}
+    {# per event, because HTMX only honors the first one named for an event. #}
+    {# The page number isn't in the form, so any change goes back to page 1. #}
+    <form class="collection-form" method="get" action="{% url 'my_collection' %}"
           hx-get="{% url 'my_collection' %}"
           hx-target="#results"
-          hx-trigger="input delay:400ms, submit"
+          hx-trigger="input delay:400ms target:input:not([type=radio]), change target:*:not([type=search]):not([type=number]), submit"
           hx-push-url="true"
           hx-sync="this:replace">
-      <label>{{ form.search.label }} {{ form.search }}</label>
-      <details {% if request.GET %}open{% endif %}>
-        <summary>Sort and filter</summary>
-        <label>{{ form.sort.label }} {{ form.sort }}</label>
-        <div class="grid">
-          <label>{{ form.condition.label }} {{ form.condition }}</label>
-          <label>{{ form.pokemon_type.label }} {{ form.pokemon_type }}</label>
-        </div>
-        <div class="grid">
-          <label>{{ form.min_price.label }} {{ form.min_price }}</label>
-          <label>{{ form.max_price.label }} {{ form.max_price }}</label>
-        </div>
-        <a href="{% url 'my_collection' %}">Clear all</a>
-      </details>
+      <label>
+        <span class="for-screen-readers">{{ form.search.label }}</span>
+        <input type="search" name="search" value="{{ form.search.value|default:'' }}" placeholder="{{ form.search.label }}">
+      </label>
+      {% include "cards/_shown_value.html" %}
+
+      <div class="toolbar">
+        <fieldset class="tabs">
+          <legend class="for-screen-readers">Show the cards as</legend>
+          <label><input type="radio" name="view" value="list" autocomplete="off"{% if view == "list" %} checked{% endif %}>{% include "icons/list.html" %}List</label>
+          <label><input type="radio" name="view" value="binder" autocomplete="off"{% if view == "binder" %} checked{% endif %}>{% include "icons/binder.html" %}Binder</label>
+        </fieldset>
+        <details class="sorting">
+          <summary>
+            <span class="for-screen-readers">Sort and filter. Sorted by</span>
+            <span id="sort-name">{{ sort_name }}</span>
+            {% include "icons/chevron.html" %}
+          </summary>
+          <div class="sort-options">
+            <label>{{ form.sort.label }} {{ form.sort }}</label>
+            <label>{{ form.condition.label }} {{ form.condition }}</label>
+            <label>{{ form.pokemon_type.label }} {{ form.pokemon_type }}</label>
+            <div class="grid">
+              <label>{{ form.min_price.label }} {{ form.min_price }}</label>
+              <label>{{ form.max_price.label }} {{ form.max_price }}</label>
+            </div>
+            <a href="{% url 'my_collection' %}">Clear all</a>
+          </div>
+        </details>
+      </div>
     </form>
 
     <div id="results">
