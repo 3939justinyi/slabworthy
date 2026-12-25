@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from PIL import Image
 
-from cards import claude
+from cards import claude, photo_check
 
 
 def photo(size=(600, 800), colour=(200, 180, 40), **save):
@@ -44,7 +44,7 @@ def test_the_request_asks_for_structured_output_at_low_effort(fake_claude):
     claude.read_card(photo())
 
     sent = fake_claude.sent
-    assert sent["model"] == claude.DEFAULT_MODEL
+    assert sent["model"] == claude.DEFAULT_MODEL == "claude-sonnet-5-6"
     assert sent["output_config"]["effort"] == "low"
     schema = sent["output_config"]["format"]["schema"]
     assert sent["output_config"]["format"]["type"] == "json_schema"
@@ -230,3 +230,38 @@ def test_the_key_is_never_logged_or_left_in_a_traceback(fake_claude, caplog):
     shown = "".join(traceback.format_exception(raised.value))
     assert "test-card-key" not in shown + caplog.text
     assert "AuthenticationError, status 401" in caplog.text
+
+
+def test_the_lock_covers_preparing_the_photo_and_not_the_call(
+    fake_claude, monkeypatch
+):
+    held = {}
+    prepare, handle = claude.prepare_photo, fake_claude.handle
+
+    def preparing(data):
+        held["preparing"] = photo_check.one_at_a_time.locked()
+        return prepare(data)
+
+    def calling(transport, request):
+        held["calling"] = photo_check.one_at_a_time.locked()
+        return handle(transport, request)
+
+    monkeypatch.setattr(claude, "prepare_photo", preparing)
+    fake_claude.handle = calling
+
+    claude.read_card(photo())
+
+    assert held == {"preparing": True, "calling": False}
+
+
+@pytest.mark.parametrize(
+    "stop_reason, text",
+    [("refusal", "No."), ("max_tokens", "{"), ("end_turn", "{}")],
+)
+def test_an_unusable_answer_still_says_what_it_used(fake_claude, stop_reason, text):
+    fake_claude.stop_reason, fake_claude.text = stop_reason, text
+
+    with pytest.raises(claude.CardReaderError) as raised:
+        claude.read_card(photo())
+
+    assert (raised.value.input_tokens, raised.value.output_tokens) == (5000, 100)

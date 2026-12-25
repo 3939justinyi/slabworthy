@@ -469,3 +469,16 @@ or as the other anniversary's reprint.
 
 **Limits.** 14 cards, 12 of them from one set, all in English, and one run each.
 No reprint, so that rule has only been tried on made-up readings.
+
+## 2026-12-25: naming again, after changing the field descriptions
+
+The descriptions of the number and set code now explain promos that print
+"SVP EN 045". `claude-sonnet-5-6` became the default, and the 14 building fronts
+were run once more with it. No held-back photo was opened.
+
+The best match was right on 14 of 14, the same as before. No name, number, set
+size, set code or stamp was read differently. It took 1.6 seconds and $0.0123 a
+card, $0.17 in all.
+
+None of the 14 is a promo or a reprint, so neither the new wording nor the new
+reprint rules have been tried on a real card.

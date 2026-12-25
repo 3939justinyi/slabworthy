@@ -363,3 +363,30 @@ class DemoStart(models.Model):
 
     def __str__(self):
         return f"{self.ip_address} at {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class PhotoReading(models.Model):
+    """One try at reading a card from a photo, for the daily limits and costs.
+
+    The photo is never kept. A row outlives its user, because it was still paid
+    for and still counts against the site's limit.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="photo_readings",
+    )
+    created_at = models.DateTimeField("time", auto_now_add=True, db_index=True)
+    model = models.CharField(max_length=50)
+    # Empty if Claude never answered.
+    input_tokens = models.PositiveIntegerField(null=True, blank=True)
+    output_tokens = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.model} at {self.created_at:%Y-%m-%d %H:%M}"

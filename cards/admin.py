@@ -1,10 +1,12 @@
 from django.contrib import admin
 
+from . import claude
 from .models import (
     Card,
     CenteringStandard,
     CollectionItem,
     GradingFee,
+    PhotoReading,
     PokemonType,
     PriceSnapshot,
 )
@@ -64,3 +66,31 @@ class GradingFeeAdmin(admin.ModelAdmin):
         "date_checked",
     ]
     list_filter = ["company", "is_open", "members_only"]
+
+
+@admin.register(PhotoReading)
+class PhotoReadingAdmin(admin.ModelAdmin):
+    list_display = [
+        "created_at",
+        "user",
+        "model",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+    ]
+    list_filter = ["model", "created_at"]
+    search_fields = ["user__username"]
+
+    @admin.display(description="cost (USD)")
+    def cost_usd(self, reading):
+        if reading.input_tokens is None or reading.model not in claude.PRICES:
+            return None  # shown as a dash
+        cost = claude.cost(reading.model, reading.input_tokens, reading.output_tokens)
+        return f"${cost:.4f}"
+
+    # A record of what happened, so it isn't written by hand.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

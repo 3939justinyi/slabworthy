@@ -59,7 +59,7 @@ def evaluate(tmp_path, monkeypatch, fake_claude, fake_tcgdex):
     return run
 
 
-def table(evaluate, model="claude-haiku-5-5"):
+def table(evaluate, model="claude-sonnet-5-6"):
     path = evaluate.folder / f"results_identify_build_{model}.csv"
     with open(path, newline="") as file:
         return {row["label"]: row for row in csv.DictReader(file)}
@@ -77,17 +77,17 @@ def test_a_right_card_is_scored_and_saved(evaluate):
         "yes",
         "yes",
     )
-    assert row["cost_usd"] == "0.00055"
+    assert row["cost_usd"] == "0.01100"
     assert "best match right: 1 of 1" in output
     assert "right card in the list: 1 of 1" in output
-    assert "average cost: $0.00055" in output
+    assert "average cost: $0.01100" in output
 
 
 def test_the_model_can_be_chosen(evaluate, fake_claude):
-    evaluate(model="claude-sonnet-5-6")
+    evaluate(model="claude-haiku-5-5")
 
-    assert fake_claude.sent["model"] == "claude-sonnet-5-6"
-    assert table(evaluate, "claude-sonnet-5-6")["1"]["cost_usd"] == "0.01100"
+    assert fake_claude.sent["model"] == "claude-haiku-5-5"
+    assert table(evaluate, "claude-haiku-5-5")["1"]["cost_usd"] == "0.00055"
 
 
 def test_a_right_card_further_down_the_list_is_counted_apart(evaluate, fake_tcgdex):
@@ -136,4 +136,4 @@ def test_only_the_building_cards_run_unless_asked():
     options = parser.parse_args([])
 
     assert options.held_back is False
-    assert options.model == "claude-haiku-5-5"
+    assert options.model == "claude-sonnet-5-6"

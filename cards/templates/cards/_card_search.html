@@ -1,0 +1,17 @@
+{# The search boxes and their results. After a photo is read this is sent again, #}
+{# with the boxes filled in, and replaces the one on the page. #}
+<div id="card-search"{% if read %} hx-swap-oob="true"{% endif %}>
+  {# HTMX searches 400 ms after typing stops and cancels any older search. #}
+  <form hx-get="{% url 'card_search' %}"
+        hx-target="#results"
+        hx-trigger="input delay:400ms, submit"
+        hx-sync="this:replace">
+    <div class="grid">
+      {# No autofocus under the photo input: it would scroll past it on a phone. #}
+      <label>Name <input type="search" name="name" value="{{ read.name }}" autocomplete="off"{% if not read and not can_read_photos %} autofocus{% endif %}></label>
+      <label>Set <input type="search" name="set" autocomplete="off"></label>
+      <label>Number <input type="search" name="number" value="{{ read.number }}" autocomplete="off"></label>
+    </div>
+  </form>
+  <div id="results"></div>
+</div>

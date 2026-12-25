@@ -28,6 +28,7 @@ urlpatterns = [
     ),
     path("cards/add/", views.add_card_search, name="add_card_search"),
     path("cards/search/", views.card_search_results, name="card_search"),
+    path("cards/from-photo/", views.card_from_photo, name="card_from_photo"),
     path("cards/add/<str:tcgdex_id>/", views.add_card, name="add_card"),
     path("signup/", views.SignUpView.as_view(), name="signup"),
     path("login/", LoginView.as_view(redirect_authenticated_user=True), name="login"),

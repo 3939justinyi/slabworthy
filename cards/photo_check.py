@@ -15,7 +15,8 @@ LINE_WIDTH = 3  # still visible when a phone shrinks the picture to fit
 JPEG_QUALITY = 80
 
 # A large photo takes hundreds of MB while it's worked on, so threads take turns.
-_one_at_a_time = threading.Lock()
+# cards/claude.py takes the same turns while it prepares a photo.
+one_at_a_time = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,7 @@ def check(photo_bytes, side):
 
     A refused photo still comes back to be looked at.
     """
-    with _one_at_a_time:
+    with one_at_a_time:
         try:
             image = centering.load_photo(photo_bytes)
         except centering.CannotMeasure as refusal:

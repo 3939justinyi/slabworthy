@@ -16,6 +16,8 @@ from django.conf import settings
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field, ValidationError
 
+from .photo_check import one_at_a_time
+
 logger = logging.getLogger(__name__)
 
 # US dollars per million tokens, (input, output). The Haiku price is for
@@ -24,7 +26,7 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
     "claude-sonnet-5-6": (2.00, 10.00),
 }
-DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-6"
 EFFORT = "low"
 TIMEOUT_SECONDS = 30
 MAX_TOKENS = 4096  # thinking counts too; only what's used is billed
@@ -61,7 +63,9 @@ class CardReading(BaseModel):
         description=(
             "The collector number in a bottom corner: the part before the slash, "
             "or the whole code where there's no slash, such as SWSH020. Keep any "
-            "letters and leading zeros."
+            "letters and leading zeros. Some newer promos print a set code, the "
+            "language and a number with no slash, such as SVP EN 045 or "
+            "MEP EN 012. There the number is only 045 or 012."
         )
     )
     set_size: str = Field(
@@ -72,8 +76,9 @@ class CardReading(BaseModel):
     set_code: str = Field(
         description=(
             "The short set code printed as letters or digits beside the number, "
-            "such as PRE, without the language letters such as EN. Empty if none "
-            "is printed. A set symbol or a regulation mark is not a set code."
+            "such as PRE, without the language letters such as EN. On SVP EN 045 "
+            "it is SVP, and on MEP EN 012 it is MEP. Empty if none is printed. A "
+            "set symbol or a regulation mark is not a set code."
         )
     )
     stamp: Literal["", "25th", "30th"] = Field(
@@ -92,15 +97,22 @@ class Read:
 
     def cost(self, model):
         """What the call cost in US dollars."""
-        input_price, output_price = PRICES[model]
-        total = self.input_tokens * input_price + self.output_tokens * output_price
-        return total / 1_000_000
+        return cost(model, self.input_tokens, self.output_tokens)
+
+
+def cost(model, input_tokens, output_tokens):
+    """What a call that used these tokens cost in US dollars."""
+    input_price, output_price = PRICES[model]
+    return (input_tokens * input_price + output_tokens * output_price) / 1_000_000
 
 
 class CardReaderError(Exception):
     """The card couldn't be read. str() of it is safe to show on a page."""
 
     message = "The card couldn't be read. Try again."
+    # Set when Claude did answer, so the call is paid for all the same.
+    input_tokens = None
+    output_tokens = None
 
     def __init__(self):
         super().__init__(self.message)
@@ -138,7 +150,10 @@ def read_card(photo_bytes, model=DEFAULT_MODEL):
     """Ask Claude what's printed on the card in this photo."""
     if not is_set_up():
         raise NotSetUp
-    image = prepare_photo(photo_bytes)
+    # A large photo takes hundreds of MB to prepare, so this takes turns with the
+    # centering check. The lock is let go before the call, which can be slow.
+    with one_at_a_time:
+        image = prepare_photo(photo_bytes)
     # The key is always passed in, so the SDK never looks for ANTHROPIC_API_KEY.
     # No retries: TIMEOUT_SECONDS is then the longest anyone waits.
     client = anthropic.Anthropic(
@@ -186,6 +201,18 @@ def read_card(photo_bytes, model=DEFAULT_MODEL):
         )
         raise _our_error(error) from None
 
+    usage = response.usage
+    try:
+        reading = _reading_in(response)
+    except CardReaderError as error:
+        error.input_tokens = usage.input_tokens
+        error.output_tokens = usage.output_tokens
+        raise
+    return Read(reading, usage.input_tokens, usage.output_tokens)
+
+
+def _reading_in(response):
+    """The CardReading in Claude's answer."""
     if response.stop_reason == "refusal":
         logger.error("Claude refused to read a card")
         raise Refused
@@ -195,11 +222,10 @@ def read_card(photo_bytes, model=DEFAULT_MODEL):
         raise CardReaderError
     text = "".join(block.text for block in response.content if block.type == "text")
     try:
-        reading = CardReading.model_validate_json(text)
+        return CardReading.model_validate_json(text)
     except ValidationError:
         logger.error("Claude's answer didn't match CardReading")
         raise CardReaderError from None
-    return Read(reading, response.usage.input_tokens, response.usage.output_tokens)
 
 
 def _our_error(error):

@@ -17,12 +17,15 @@ from django.views.decorators.vary import vary_on_headers
 from django.views.generic import CreateView
 
 from . import (
+    claude,
     graded,
     grading,
+    identify,
     photo_check,
     photo_rules,
     pricetracker,
     queries,
+    readings,
     tcgdex,
     worth,
 )
@@ -211,18 +214,13 @@ def centering_side(request, pk, side):
     if visit is None:
         return HttpResponseBadRequest("Reload the page and try again.")
 
-    result = photo_check.Result()
-    form = PhotoForm(request.POST, request.FILES)
-    # An upload too big to hold in memory is dropped, so it looks like no file.
-    size = int(request.META.get("CONTENT_LENGTH") or 0)
-    if not request.FILES and size > settings.FILE_UPLOAD_MAX_MEMORY_SIZE:
-        result = photo_check.Result(refusal=too_large_message())
-    elif form.is_valid():
-        result = photo_check.check(form.cleaned_data["photo"], side)
+    photo, refusal = _uploaded_photo(request)
+    if photo is None:
+        result = photo_check.Result(refusal=refusal)
+    else:
+        result = photo_check.check(photo, side)
         if result.found:
             save_centering(item, visit, side, result.found)
-    else:
-        result = photo_check.Result(refusal=form.errors["photo"][0])
 
     # What's saved for each side, which a refused retake leaves alone.
     check = queries.centering_check(item, visit)
@@ -245,6 +243,18 @@ def centering_side(request, pk, side):
         # was typed before there was a check to put it on.
         response["HX-Trigger"] = "check-saved"
     return response
+
+
+def _uploaded_photo(request):
+    """(the uploaded photo's bytes, "") or (None, why it was refused)."""
+    form = PhotoForm(request.POST, request.FILES)
+    # An upload too big to hold in memory is dropped, so it looks like no file.
+    size = int(request.META.get("CONTENT_LENGTH") or 0)
+    if not request.FILES and size > settings.FILE_UPLOAD_MAX_MEMORY_SIZE:
+        return None, too_large_message()
+    if not form.is_valid():
+        return None, form.errors["photo"][0]
+    return form.cleaned_data["photo"], ""
 
 
 def _grades(item, sides, standards):
@@ -352,7 +362,73 @@ def _status(message):
 
 @login_required
 def add_card_search(request):
-    return render(request, "cards/add_card.html")
+    context = {"can_read_photos": claude.is_set_up()}
+    return render(request, "cards/add_card.html", context)
+
+
+@login_required
+@require_POST  # each reading costs money
+def card_from_photo(request):
+    """Read the card in an uploaded photo and list the cards it could be.
+
+    Nothing is added here. Problems are still a 200, because HTMX doesn't display
+    error responses.
+    """
+    photo, refusal = _uploaded_photo(request)
+    if photo is None:
+        context = {"problem": refusal}
+    else:
+        context = _find_in_photo(request.user, photo)
+    return render(request, "cards/_photo_reader.html", context)
+
+
+def _find_in_photo(user, photo):
+    """What _photo_reader.html shows for one photo."""
+    if not claude.is_set_up():
+        return {"problem": claude.NotSetUp.message}
+    model = claude.DEFAULT_MODEL
+    try:
+        row = readings.start(user, model)
+    except readings.LimitReached as limit:
+        return {"problem": str(limit)}
+    try:
+        read = claude.read_card(photo, model)
+    except claude.CardReaderError as error:
+        readings.finish(row, error.input_tokens, error.output_tokens)
+        return {"problem": str(error)}
+    readings.finish(row, read.input_tokens, read.output_tokens)
+
+    reading = read.reading
+    if not reading.is_pokemon_card:
+        return {
+            "problem": "That doesn't look like a Pokémon card. Take or choose a "
+            "photo of the front of one."
+        }
+    if not reading.in_english:
+        return {
+            "problem": "That card isn't in English. Slabworthy only has English "
+            "cards."
+        }
+    # What was read fills the search boxes, so a misread is easy to fix.
+    number, _ = identify.number_and_code(reading)
+    context = {"read": {"name": reading.name, "number": number}}
+    try:
+        matches = identify.find_matches(reading)
+    except tcgdex.TCGdexError:
+        return context | {
+            "problem": "Couldn't reach TCGdex to find the card. Try searching "
+            "below in a moment."
+        }
+    if not matches:
+        return context | {
+            "problem": "No card matches what was read. Fix the name or number "
+            "below, or take the photo again."
+        }
+    return context | {
+        "best": matches[0],
+        "others": matches[1:],
+        "reprint_note": identify.has_original_and_reprint(matches),
+    }
 
 
 @login_required

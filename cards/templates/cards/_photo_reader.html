@@ -1,0 +1,46 @@
+{# Adding a card from a photo. An upload's response replaces the whole section, #}
+{# which empties the file input. #}
+<section id="photo-reader">
+  {# The photo uploads as soon as it's chosen. "submit" is for Try again. On an #}
+  {# iPhone this one input offers both the camera and the photo library. #}
+  <form hx-post="{% url 'card_from_photo' %}"
+        hx-encoding="multipart/form-data"
+        hx-trigger="change, submit"
+        hx-target="#photo-reader"
+        hx-swap="outerHTML"
+        hx-indicator="#photo-reader"
+        hx-disabled-elt="find input[type=file], find button">
+    {% csrf_token %}
+    <label for="card-photo">Take or choose a photo of the card's front</label>
+    <input type="file" name="photo" id="card-photo" accept="image/jpeg" required aria-describedby="card-photo-note">
+    <small id="card-photo-note">The photo is sent to Claude to be read. Slabworthy doesn't keep it.</small>
+    <div class="upload-failed" role="alert">
+      <p><mark>The upload didn't finish. Check your connection, then try again.</mark></p>
+      <button type="submit">Try again</button>
+    </div>
+  </form>
+  <p class="uploading" aria-busy="true">Uploading and reading the card…</p>
+
+  <div aria-live="polite">
+    {% if problem %}<p><mark>{{ problem }}</mark></p>{% endif %}
+    {% if best %}
+      <h2>Best match</h2>
+      <p>Tap the right card to add it. Nothing is added until you confirm.</p>
+      {% if reprint_note %}
+        <p><strong>Check the front:</strong> a reprint has a 25 or 30 stamp on it, and the original doesn't.</p>
+      {% endif %}
+      <div class="card-grid">
+        {% include "cards/_card_tile.html" with card=best %}
+      </div>
+      {% if others %}
+        <h2>Other cards it could be</h2>
+        <div class="card-grid">
+          {% for card in others %}{% include "cards/_card_tile.html" %}{% endfor %}
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% if read %}
+  {% include "cards/_card_search.html" %}
+{% endif %}

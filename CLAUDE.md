@@ -59,14 +59,25 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/claude.py`: the only code that calls Claude. It reads what's printed on
   a front photo (name, number, set size, set code, 25th or 30th stamp), and
   what it can't read is empty, never guessed. Claude never picks the card. The
-  key is `CARD_ID_API_KEY`, never `ANTHROPIC_API_KEY`. The photo is sent upright,
-  shrunk and without metadata. Its errors are safe to show on a page. No page
-  uses it yet
+  default model is `claude-sonnet-5-6`. The key is `CARD_ID_API_KEY`, never
+  `ANTHROPIC_API_KEY`. The photo is sent upright, shrunk and without metadata.
+  Preparing it takes turns with the centering check (the lock in
+  `photo_check.py`); the call to Claude doesn't. Its errors are safe to show on
+  a page
 - `cards/identify.py`: finds the card on TCGdex from a reading, best match first.
-  Every card with the number, kept if the name matches loosely; set size, then
-  set code, only order them. Reprints in `cel25cc` and `30th-c` print the
-  original's number, so a 25th or 30th stamp on a card that doesn't fit `cel25`
-  or `30th` looks the name up in the reprint set and puts that first
+  Every card with the number, kept if the name matches loosely (brackets don't
+  count); set size, then set code, only order them. A card in another language
+  matches nothing. A card that fits `cel25` or `30th` by name, number and set
+  size comes first, whatever the stamp. For any other card, a card of the same
+  name in `cel25cc` or `30th-c` is always listed, because reprints print the
+  original's number: first if the stamp matches, otherwise last
+- `cards/readings.py`: the daily limits on reading photos (25 a person, 3 a demo
+  account, 100 for the site, from midnight New York time). Every try is saved as
+  a `PhotoReading` before Claude is called, and the row outlives its user. The
+  admin shows each one's cost. The photo is never saved
+- The top of Add Card takes a front photo (`card_from_photo` in `views.py`) and
+  lists the matches as links to the usual add page, so nothing is added without
+  a confirmation. It's hidden without `CARD_ID_API_KEY`
 - `cards/centering.py`: measures border widths from the bytes of one photo.
   It has to be told if the photo shows a back (`side="back"`).
   No models or Django. `python manage.py check_centering PHOTO...`, with
@@ -101,8 +112,8 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `python manage.py evaluate_identification --model MODEL`: names the building
   cards from their front photos and compares with `tcgdex_id` in `cards.csv`,
   saved to `evaluation/results_identify_build_MODEL.csv`. Each run costs money
-  (about 1 cent with `claude-haiku-5-5`, the default, and 17 cents with
-  `claude-sonnet-5-6`). The same rule on `--held-back` applies
+  (about 17 cents with `claude-sonnet-5-6`, the default, and 1 cent with
+  `claude-haiku-5-5`). The same rule on `--held-back` applies
 - `evaluation/notes.md`: dated results of the centering check and the card
   naming on real photos
 
@@ -130,6 +141,6 @@ Railway provides `PORT` and `RAILWAY_PUBLIC_DOMAIN`.
     python manage.py runserver
     pytest
     pytest --live                 # also check the real APIs; costs 2 price credits
-                                  # and one Claude call (under a cent)
+                                  # and one Claude call (about a cent)
     docker build -t slabworthy .
     docker run --rm -p 8000:8000 --env-file .env slabworthy

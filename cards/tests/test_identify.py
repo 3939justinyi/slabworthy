@@ -57,6 +57,7 @@ ANNIVERSARIES = [
         cards=[
             found("cel25cc-CC001", "Blastoise", "CC001"),
             found("cel25cc-CC002", "Charizard", "CC002"),
+            found("cel25cc-CC020", "Reshiram", "CC020"),
         ],
     ),
     a_set("30th-c", 30, cards=[found("30th-c-001", "Charizard", "001")]),
@@ -66,50 +67,125 @@ ANNIVERSARIES = [
 
 
 @pytest.mark.parametrize(
-    "stamp, reprint", [("25th", "cel25cc-CC002"), ("30th", "30th-c-001")]
+    "stamp, order",
+    [
+        ("25th", ["cel25cc-CC002", "base1-4", "30th-c-001"]),
+        ("30th", ["30th-c-001", "base1-4", "cel25cc-CC002"]),
+    ],
 )
-def test_a_reprinted_charizard_is_not_taken_for_the_original(
-    tcgdex_has, stamp, reprint
-):
+def test_a_matching_stamp_puts_its_reprint_first(tcgdex_has, stamp, order):
     tcgdex_has(ANNIVERSARIES, [found("base1-4", "Charizard", "4")])
     read = reading(name="Charizard", number="4", set_size="102", stamp=stamp)
 
-    assert ids(read) == [reprint, "base1-4"]
+    assert ids(read) == order
 
 
-def test_without_a_stamp_it_is_the_original(tcgdex_has):
-    fake = tcgdex_has(ANNIVERSARIES, [found("base1-4", "Charizard", "4")])
+def test_without_a_stamp_the_reprints_are_listed_last(tcgdex_has):
+    tcgdex_has(ANNIVERSARIES, [found("base1-4", "Charizard", "4")])
+    read = reading(name="Charizard", number="4", set_size="102")
 
-    assert ids(reading(name="Charizard", number="4", set_size="102")) == ["base1-4"]
-    assert "sets/30th-c" not in paths(fake)
+    assert ids(read) == ["base1-4", "cel25cc-CC002", "30th-c-001"]
 
 
 def test_a_reprint_sets_own_numbers_are_ignored(tcgdex_has):
     # TCGdex's number 001 for the reprint isn't printed on any card.
     tcgdex_has(ANNIVERSARIES, [found("30th-c-001", "Charizard", "001")])
 
-    assert ids(reading(name="Charizard", number="1", set_size="102")) == []
+    read = reading(name="Charizard", number="1", set_size="102")
+
+    # Listed only as a reprint that might be it, after the other set's, and once.
+    assert ids(read) == ["cel25cc-CC002", "30th-c-001"]
 
 
+@pytest.mark.parametrize("stamp", ["30th", "25th", ""])
 @pytest.mark.parametrize("number", ["016", "145"])  # 145 is past the set's 128
-def test_a_stamped_card_from_the_main_set_is_just_that_card(tcgdex_has, number):
+def test_a_card_that_fits_a_new_anniversary_set_comes_first(
+    tcgdex_has, number, stamp
+):
     # An older card shares its name, number and set size, and there's a reprint.
     older = a_set("old", 128)
     new = found(f"30th-{number}", "Charizard", number)
     fake = tcgdex_has(
         [*ANNIVERSARIES, older], [found(f"old-{number}", "Charizard", number), new]
     )
-    read = reading(name="Charizard", number=number, set_size="128", stamp="30th")
+    read = reading(name="Charizard", number=number, set_size="128", stamp=stamp)
 
     assert ids(read) == [f"30th-{number}", f"old-{number}"]
     assert "sets/30th-c" not in paths(fake)
 
 
+def test_a_30th_reshiram_read_as_25th_is_not_the_2021_reprint(tcgdex_has):
+    tcgdex_has(ANNIVERSARIES, [found("30th-021", "Reshiram", "021")])
+    read = reading(name="Reshiram", number="021", set_size="128", stamp="25th")
+
+    assert ids(read) == ["30th-021"]
+
+
 def test_a_reprint_is_found_by_name_even_with_no_number(tcgdex_has):
     fake = tcgdex_has(ANNIVERSARIES)
 
-    assert ids(reading(name="Charizard", stamp="30th")) == ["30th-c-001"]
+    assert ids(reading(name="Charizard", stamp="30th")) == [
+        "30th-c-001",
+        "cel25cc-CC002",
+    ]
     assert "cards" not in paths(fake)
+
+
+@pytest.mark.parametrize(
+    "printed, number, code",
+    [
+        ("045", "045", ""),
+        ("SVP EN 045", "045", "SVP"),
+        ("MEP EN 012", "012", "MEP"),
+        ("SVP 045", "045", "SVP"),
+        ("SVPEN045", "045", "SVP"),
+        ("mep012", "012", "mep"),
+        ("SWSH020", "SWSH020", ""),  # no code to take off: this is the number
+        ("TG05", "TG05", ""),
+        ("", "", ""),
+    ],
+)
+def test_a_code_in_front_of_the_number_is_taken_off(printed, number, code):
+    assert identify.number_and_code(reading(number=printed)) == (number, code)
+
+
+def test_a_promo_read_with_its_code_is_found(tcgdex_has):
+    fake = tcgdex_has(
+        [a_set("other", 100, "OTH"), a_set("svp", 225, "SVP")],
+        [found("other-045", "Charmander", "045"), found("svp-045", "Charmander", "045")],
+    )
+
+    assert ids(reading(name="Charmander", number="SVP EN 045")) == [
+        "svp-045",
+        "other-045",
+    ]
+    searches = [params for path, params in fake.calls if path == "cards"]
+    assert searches[0]["localId"] == "eq:45|045"
+
+
+def test_a_card_in_another_language_matches_nothing(tcgdex_has):
+    fake = tcgdex_has(ANNIVERSARIES, [found("base1-4", "Charizard", "4")])
+    read = reading(name="Charizard", number="4", in_english=False, stamp="30th")
+
+    assert ids(read) == []
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize(
+    "set_ids, expected",
+    [
+        (["base1", "cel25cc"], True),
+        (["30th-c", "base1"], True),
+        (["base1"], False),
+        (["cel25cc", "30th-c"], False),
+        # A new anniversary card has a stamp too, so it isn't the original.
+        (["30th", "30th-c"], False),
+    ],
+)
+def test_when_an_original_and_a_reprint_are_both_listed(set_ids, expected):
+    matches = [{"set_id": set_id} for set_id in set_ids]
+
+    assert identify.has_original_and_reprint(matches) is expected
 
 
 @pytest.mark.parametrize(
@@ -125,6 +201,7 @@ def test_a_reprint_is_found_by_name_even_with_no_number(tcgdex_has):
         ("Nidoran♀", "Nidoran ♀"),
         ("MEWTWO-EX", "Mewtwo EX"),
         ("Boss's Orders", "Boss’s Orders (Ghetsis)"),
+        ("Unown", "Unown [A]"),
     ],
 )
 def test_names_are_compared_loosely(tcgdex_has, read_as, listed_as):
@@ -177,7 +254,8 @@ def test_the_set_code_is_only_looked_up_for_a_tie(tcgdex_has):
     read = reading(name="Furret", number="7", set_size="100", set_code="BBB")
 
     assert ids(read) == ["b-7", "a-7"]
-    assert not [path for path in paths(fake) if path.startswith("sets/")]
+    looked_up = {path for path in paths(fake) if path.startswith("sets/")}
+    assert looked_up == {"sets/cel25cc", "sets/30th-c"}  # only the reprint sets
 
 
 @pytest.mark.parametrize(

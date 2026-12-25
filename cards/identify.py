@@ -14,6 +14,10 @@ ANNIVERSARY_SETS = {"25th": ("cel25", "cel25cc"), "30th": ("30th", "30th-c")}
 # Reprints print the original card's number, so TCGdex's numbers for them mean
 # nothing in a search by the number on the card.
 REPRINT_SETS = {reprint for _, reprint in ANNIVERSARY_SETS.values()}
+NEW_SETS = {new for new, _ in ANNIVERSARY_SETS.values()}
+
+# A promo's set code run into its number, such as "SVPEN045" or "MEP012".
+GLUED_CODE = re.compile(r"(SVP|MEP)(?:EN)?(?=\d)", re.IGNORECASE)
 
 # Symbols in card names, as words, so a name matches however it was typed.
 SYMBOL_WORDS = {
@@ -31,14 +35,30 @@ def name_key(name):
     """A card's name with everything that varies between spellings taken out.
 
     Accents, capitals, spaces, punctuation (both apostrophes) and anything in
-    brackets, such as "(Professor Oak)", don't count.
+    round or square brackets don't count. TCGdex adds "(Professor Oak)" and
+    "Unown [A]" to names the cards don't print that way.
     """
-    name = re.sub(r"\(.*?\)", "", name)
+    name = re.sub(r"\(.*?\)|\[.*?\]", "", name)
     name = unicodedata.normalize("NFKD", name).casefold()
     for symbol, word in SYMBOL_WORDS.items():
         name = name.replace(symbol, word)
     # Accents are now separate marks, which aren't letters, so they drop out too.
     return "".join(character for character in name if character.isalnum())
+
+
+def number_and_code(reading):
+    """The number on its own and the set code, even if the code came in front.
+
+    "SVP EN 045" is number 045 of SVP.
+    """
+    words = reading.number.split()
+    if not words:
+        return "", reading.set_code.strip()
+    number, code = words[-1], words[0] if len(words) > 1 else ""
+    glued = GLUED_CODE.match(number)
+    if glued:
+        number, code = number[glued.end() :], glued[1]
+    return number, reading.set_code.strip() or code
 
 
 def find_matches(reading):
@@ -48,31 +68,44 @@ def find_matches(reading):
     tcgdex.search_cards returns.
     """
     wanted = name_key(reading.name)
-    if not reading.is_pokemon_card or not wanted:
+    # TCGdex's English cards are all we have, so another language matches none.
+    if not reading.is_pokemon_card or not reading.in_english or not wanted:
         return []
+    number, set_code = number_and_code(reading)
+    reading = reading.model_copy(update={"number": number, "set_code": set_code})
 
     matches = []
-    if reading.number.strip():
+    if number:
         matches = [
             card
-            for card in tcgdex.cards_with_number(reading.number.strip())
+            for card in tcgdex.cards_with_number(number)
             if card["set_id"] not in REPRINT_SETS and name_key(card["name"]) == wanted
         ]
     matches = _best_first(matches, reading)
 
-    if reading.stamp in ANNIVERSARY_SETS:
-        main_set, reprint_set = ANNIVERSARY_SETS[reading.stamp]
-        new_cards = [
-            card
-            for card in matches
-            if card["set_id"] == main_set and _size_fits(card, reading)
-        ]
-        if new_cards:
-            others = [card for card in matches if card not in new_cards]
-            matches = new_cards + others
-        else:
-            matches = _reprints(reprint_set, wanted) + matches
-    return matches
+    # A card that fits a set of new anniversary cards by name, number and set
+    # size is that card, whichever stamp was read, if any.
+    new_cards = [
+        card
+        for card in matches
+        if card["set_id"] in NEW_SETS and _size_fits(card, reading)
+    ]
+    if new_cards:
+        return new_cards + [card for card in matches if card not in new_cards]
+
+    # Otherwise it may be a reprint. The stamp can be missed or misread, so both
+    # sets are always looked in, and a matching stamp only decides the order.
+    first, last = [], []
+    for stamp, (_, reprint_set) in ANNIVERSARY_SETS.items():
+        group = first if reading.stamp == stamp else last
+        group += _reprints(reprint_set, wanted)
+    return first + matches + last
+
+
+def has_original_and_reprint(matches):
+    """Whether the list holds both a reprint and a card without its stamp."""
+    set_ids = {card["set_id"] for card in matches}
+    return bool(set_ids & REPRINT_SETS) and bool(set_ids - REPRINT_SETS - NEW_SETS)
 
 
 def _size_fits(card, reading):

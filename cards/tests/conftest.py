@@ -118,6 +118,9 @@ class FakeTCGdex:
             "series/tcgp": {"sets": [{"id": "A1"}, {"id": "P-A"}]},
             "cards": [],
             "cards/swsh3-136": copy.deepcopy(FURRET),
+            # The reprint sets, which naming a card from a photo looks in.
+            "sets/cel25cc": {"name": "Celebrations Classic Collection", "cards": []},
+            "sets/30th-c": {"name": "30th Classic Collection", "cards": []},
         }
         self.calls = []
         self.error = None
