@@ -41,6 +41,10 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
   `python manage.py load_sample_collection`, which also saves graded prices for
   the three cards in `SAMPLE_CHECKS` (6 credits if they're over 7 days old)
+- `python manage.py update_prices`: the daily job. Saves today's raw price for
+  every owned variant of every card in any collection, and refreshes the graded
+  prices of the `SAMPLE_CHECKS` cards when a week old. It never looks up graded
+  prices for any other card, and stops itself after an hour
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
 - `cards/pricetracker.py`: the only code that calls Pokémon Price Tracker, for
@@ -90,6 +94,9 @@ Built from the `Dockerfile`. Two settings live in the Railway dashboard, because
 
 - Pre-deploy command: `python manage.py migrate --noinput`
 - Healthcheck path: `/healthz/`
+
+`python manage.py update_prices` is meant to run once a day as a separate cron
+service, with the same variables. Its schedule is set in the dashboard.
 
 Variables to set: `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`),
 and `PRICE_TRACKER_API_KEY` for graded prices (the app runs without it).

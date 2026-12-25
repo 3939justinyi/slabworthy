@@ -113,6 +113,11 @@ def load_sample(entries):
     return owner
 
 
+def sample_owner():
+    """The account holding the sample collection, or None before it's loaded."""
+    return User.objects.filter(username=SAMPLE_USERNAME).first()
+
+
 def delete_expired_demo_accounts():
     """Delete demo accounts over a day old, and their collections with them."""
     User.objects.filter(

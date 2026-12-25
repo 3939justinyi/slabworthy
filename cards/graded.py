@@ -68,15 +68,16 @@ def _graded(grade, saved):
     return worth.Graded(grade, saved.price_usd, saved.sales)
 
 
-def look_up_if_stale(item, standards):
+def look_up_if_stale(item, standards, *, get_card=None):
     """Save graded prices for a card, unless they're less than a week old.
 
-    For load_sample_collection, whose prices demo accounts then see.
+    For the commands that keep the sample cards' prices, which demo accounts
+    then see. get_card fetches the TCGdex record, if not tcgdex.get_card.
     """
-    _fresh_date(item, standards, may_look_up=True)
+    _fresh_date(item, standards, may_look_up=True, get_card=get_card)
 
 
-def _fresh_date(item, standards, may_look_up):
+def _fresh_date(item, standards, may_look_up, get_card=None):
     """The date of the prices to show, looking them up if need be.
 
     They're reused for a week. Someone who may not cause a lookup gets the saved
@@ -88,15 +89,15 @@ def _fresh_date(item, standards, may_look_up):
         return date
     if not may_look_up:
         raise NoDemoLookups
-    _look_up(item, standards)
+    _look_up(item, standards, get_card or tcgdex.get_card)
     return today
 
 
-def _look_up(item, standards):
+def _look_up(item, standards, get_card):
     """One lookup, saved for every variant of the card that it covers."""
     if not pricetracker.is_set_up():
         raise pricetracker.NotSetUp
-    card_data = tcgdex.get_card(item.card.tcgdex_id)
+    card_data = get_card(item.card.tcgdex_id)
     printed = tcgdex.available_variants(card_data)
     # TCGdex has just sent the raw prices too, so today's are saved. That also
     # fills in a card that had none.

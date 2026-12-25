@@ -154,6 +154,21 @@ def saved_centering(check, side):
     return Centering(**{edge: getattr(check, f"{side}_{edge}") for edge in EDGES})
 
 
+def owned_variants():
+    """{Card: {variants}} for every card in anyone's collection."""
+    owned = {}
+    items = CollectionItem.objects.select_related("card")
+    for item in items.order_by("card__tcgdex_id"):
+        owned.setdefault(item.card, set()).add(item.variant)
+    return owned
+
+
+def priced_variants(date):
+    """{(card ID, variant)} that have a raw price from that day."""
+    found = PriceSnapshot.objects.filter(date=date)
+    return set(found.values_list("card_id", "variant"))
+
+
 def centering_standards():
     """Every company's centering limits. They're the same for every user."""
     return list(CenteringStandard.objects.all())

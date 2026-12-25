@@ -1,25 +1,57 @@
-import time
+import logging
 
 from django.core.management.base import BaseCommand, CommandError
 
 from cards import demo, graded, pricetracker, queries, tcgdex
 
-ATTEMPTS = 4
+logger = logging.getLogger(__name__)
 
 
 def fetch(tcgdex_id):
-    """One card from TCGdex, retrying because it sometimes answers 503."""
-    for attempt in range(1, ATTEMPTS + 1):
+    """One card from TCGdex, or a CommandError that says why not."""
+    try:
+        return tcgdex.get_card_with_retries(tcgdex_id)
+    except tcgdex.CardNotFound:
+        raise CommandError(f"TCGdex has no card {tcgdex_id}.")
+    except tcgdex.TCGdexError:
+        raise CommandError(
+            f"Couldn't fetch {tcgdex_id}. Nothing was changed; run it again."
+        )
+
+
+def save_sample_graded_prices(command, owner, get_card=None):
+    """Look up the cards with sample checks, for demo accounts to see.
+
+    Prices less than a week old are left alone, to save credits. update_prices
+    uses this too, and passes get_card so a card isn't fetched twice.
+    """
+
+    def warn(message):
+        command.stdout.write(command.style.WARNING(message))
+
+    standards = queries.centering_standards()
+    for item in queries.sample_checked_items(owner):
         try:
-            return tcgdex.get_card(tcgdex_id)
-        except tcgdex.CardNotFound:
-            raise CommandError(f"TCGdex has no card {tcgdex_id}.")
-        except tcgdex.TCGdexError:
-            if attempt == ATTEMPTS:
-                raise CommandError(
-                    f"Couldn't fetch {tcgdex_id}. Nothing was changed; run it again."
-                )
-            time.sleep(2 * attempt)
+            graded.look_up_if_stale(item, standards, get_card=get_card)
+        except pricetracker.NotSetUp:
+            warn("Graded prices aren't set up: PRICE_TRACKER_API_KEY is empty.")
+            return
+        except pricetracker.OutOfCredits:
+            warn("Out of graded price credits. Run this again tomorrow.")
+            return
+        except Exception as error:
+            # The clients have already logged their own errors.
+            if not isinstance(
+                error, (pricetracker.PriceTrackerError, tcgdex.TCGdexError)
+            ):
+                logger.exception("Graded prices for %s failed", item.card.tcgdex_id)
+            warn(f"Couldn't get graded prices for {item.card.name}. Run this again.")
+            continue
+        date = queries.graded_lookup_date(item.card, item.variant)
+        if date:
+            command.stdout.write(f"Graded prices for {item.card.name} as of {date}.")
+        else:
+            warn(f"TCGdex gives no TCGplayer ID for {item.card.name}.")
 
 
 class Command(BaseCommand):
@@ -44,34 +76,5 @@ class Command(BaseCommand):
                 f"{unpriced} with no price."
             )
         )
-        self.save_graded_prices(owner)
-
-    def save_graded_prices(self, owner):
-        """Look up the cards with sample checks, for demo accounts to see.
-
-        It runs after the sample is loaded, so a failure here loses nothing.
-        Prices less than a week old are left alone, to save credits.
-        """
-        standards = queries.centering_standards()
-        for item in queries.sample_checked_items(owner):
-            try:
-                graded.look_up_if_stale(item, standards)
-            except pricetracker.NotSetUp:
-                self.warn("Graded prices aren't set up: PRICE_TRACKER_API_KEY is empty.")
-                return
-            except pricetracker.OutOfCredits:
-                self.warn("Out of graded price credits. Run this again tomorrow.")
-                return
-            except (pricetracker.PriceTrackerError, tcgdex.TCGdexError):
-                self.warn(
-                    f"Couldn't get graded prices for {item.card.name}. Run this again."
-                )
-                continue
-            date = queries.graded_lookup_date(item.card, item.variant)
-            if date:
-                self.stdout.write(f"Graded prices for {item.card.name} as of {date}.")
-            else:
-                self.warn(f"TCGdex gives no TCGplayer ID for {item.card.name}.")
-
-    def warn(self, message):
-        self.stdout.write(self.style.WARNING(message))
+        # After the sample is loaded, so a failure here loses nothing.
+        save_sample_graded_prices(self, owner)

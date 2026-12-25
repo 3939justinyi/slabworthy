@@ -1,6 +1,7 @@
 """Everything that talks to the TCGdex API. Nothing here touches the database."""
 
 import logging
+import time
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -14,6 +15,7 @@ logger = logging.getLogger(__name__)
 BASE_URL = "https://api.tcgdex.net/v2/en"
 TIMEOUT_SECONDS = 10
 MAX_RESULTS = 20
+ATTEMPTS = 4  # for commands, which can afford to wait
 SET_CACHE_SECONDS = 24 * 60 * 60
 POCKET_SERIES = "tcgp"  # Pokémon TCG Pocket: digital cards nobody can grade
 
@@ -140,6 +142,19 @@ def get_card(tcgdex_id):
     if card["set"]["id"] in _pocket_set_ids():
         raise CardNotFound(tcgdex_id)
     return card
+
+
+def get_card_with_retries(tcgdex_id):
+    """get_card, tried again after a wait because TCGdex sometimes answers 503."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return get_card(tcgdex_id)
+        except CardNotFound:
+            raise  # asking again won't help
+        except TCGdexError:
+            if attempt == ATTEMPTS:
+                raise
+            time.sleep(2 * attempt)
 
 
 def available_variants(card_data):

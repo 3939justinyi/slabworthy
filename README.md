@@ -39,6 +39,21 @@ python manage.py runserver
 
 Then open <http://127.0.0.1:8000>.
 
+## The daily price job
+
+```bash
+python manage.py update_prices
+```
+
+It asks TCGdex once for each card in anyone's collection and saves today's raw
+price for every variant someone owns. Cards that already have today's prices are
+skipped, so a second run is cheap. A card that fails doesn't stop the others; the
+command exits with an error only if every card it tried failed, and stops itself
+after an hour. It also refreshes the graded prices of the demo's three sample
+cards once they're a week old (at most 6 credits a week), and never looks up
+graded prices for any other card. On Railway it's meant to run once a day as a
+cron service.
+
 ## Run the tests
 
 ```bash
@@ -99,9 +114,10 @@ The answer is the first of these that applies
   address pair, so a stranger guessing passwords can't lock you out
   ([`cards/security.py`](cards/security.py)).
 - **Spending 100 credits a day.** A graded price lookup costs 2, so one happens
-  only when someone taps the button, its answer is reused for a week (including
-  "nothing found"), one answer serves every variant sharing a TCGplayer product,
-  and demo accounts never cause one ([`cards/graded.py`](cards/graded.py)).
+  only when someone taps the button, or for the three sample cards in the daily
+  job. Its answer is reused for a week (including "nothing found"), one answer
+  serves every variant sharing a TCGplayer product, and demo accounts never cause
+  one ([`cards/graded.py`](cards/graded.py)).
 - **The right printing's price.** The price API's main figures cover one printing
   of a card, often 1st Edition on older cards. Reading them for an unlimited holo
   would overstate it several times over, so the printing is checked first. The
@@ -112,9 +128,9 @@ The answer is the first of these that applies
   day. The collection page picks the newest for every row with a subquery inside
   a single query, served by the unique index on those three columns, and sorting,
   filtering and totals all build on it
-  ([`cards/queries.py`](cards/queries.py)). Snapshots are only taken when a card
-  is added, its graded prices are looked up or the sample is reloaded, so each
-  price shows its date.
+  ([`cards/queries.py`](cards/queries.py)). Snapshots are taken by the daily
+  job, and when a card is added, its graded prices are looked up or the sample is
+  reloaded. A day can still be missed, so each price shows its date.
 
 ---
 

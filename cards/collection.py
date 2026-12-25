@@ -39,7 +39,10 @@ def save_card(card_data):
 
 
 def save_price(card, card_data, variant):
-    """Today's price snapshot for a variant, if TCGdex has a market price."""
+    """Today's price snapshot for a variant, if TCGdex has a market price.
+
+    Returns the price, or None if there wasn't one to save.
+    """
     price = tcgdex.market_price(card_data, variant)
     if price is not None:
         PriceSnapshot.objects.update_or_create(
@@ -48,6 +51,17 @@ def save_price(card, card_data, variant):
             date=timezone.localdate(),
             defaults={"price_usd": price},
         )
+    return price
+
+
+@transaction.atomic
+def save_prices(card, card_data, variants):
+    """Today's snapshots for several variants of a card, all saved or none.
+
+    Returns how many of them had a price.
+    """
+    prices = [save_price(card, card_data, variant) for variant in variants]
+    return sum(price is not None for price in prices)
 
 
 @transaction.atomic

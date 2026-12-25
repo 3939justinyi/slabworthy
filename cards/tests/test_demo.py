@@ -9,8 +9,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from cards import demo
-from cards.management.commands import load_sample_collection
+from cards import demo, tcgdex
 from cards.models import Card, CollectionItem, DemoStart, PriceSnapshot
 
 from .test_queries import add
@@ -45,7 +44,8 @@ def test_visitor_sees_the_landing_page(client, db):
     page = client.get("/").content.decode()
 
     assert "Know what your Pokémon cards are worth" in page
-    assert "Coming soon: the centering check" in page
+    assert "see whether grading at PSA, Beckett or TAG is worth the fee" in page
+    assert "Coming soon" not in page
     assert f'<form method="post" action="{reverse("start_demo")}">' in page
     assert f'href="{reverse("signup")}"' in page
     assert f'href="{reverse("login")}"' in page
@@ -185,7 +185,7 @@ def two_card_sample(fake_tcgdex, monkeypatch):
         "SAMPLE_CARDS",
         [("swsh3-136", "normal", "NM", 3), ("swsh3-136", "reverse", "LP", 1)],
     )
-    monkeypatch.setattr(load_sample_collection.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(tcgdex.time, "sleep", lambda seconds: None)
     return fake_tcgdex
 
 
