@@ -1,15 +1,17 @@
-"""Graded prices for one card in a collection, spending as few credits as it can.
+"""The grading answers for one card in a collection, spending as few credits as it can.
 
-Saved prices are reused for a week. Only when there are none, or they're older,
-is the card looked up again, by way of TCGdex for its TCGplayer product ID.
+Saved graded prices are reused for a week. Only when there are none, or they're
+older, is the card looked up again, by way of TCGdex for its TCGplayer product
+ID. The rules that judge the prices are in cards/worth.py.
 """
 
 from datetime import timedelta
 
 from django.utils import timezone
 
-from . import pricetracker, queries, tcgdex
-from .collection import save_graded_prices
+from . import pricetracker, queries, tcgdex, worth
+from .collection import save_graded_prices, save_price
+from .models import CollectionItem
 
 REUSE_FOR = timedelta(days=7)
 
@@ -18,43 +20,52 @@ class NoDemoLookups(Exception):
     """Nothing fresh is saved, and this user may not spend credits."""
 
 
-def price_rows(item, ceilings, standards, *, may_look_up):
-    """For each company, the price at the card's grade and at the next one down.
+def estimate(item, ceilings, standards, order, *, may_look_up):
+    """Each company's grading verdict on this card, best first, and its prices.
 
-    ceilings is what grading.centering_ceilings returned. A company whose lowest
-    grade the card doesn't reach gets no rows. Raises NoDemoLookups, or what
-    pricetracker and tcgdex raise.
+    ceilings is what grading.centering_ceilings returned, and order a
+    worth.Order. Changing the order costs nothing: the saved prices are reused.
+    Raises NoDemoLookups, or what pricetracker and tcgdex raise.
     """
     wanted = {}
     for ceiling in ceilings:
-        grades = sorted(
+        ladder = sorted(
             (s.grade for s in standards if s.company == ceiling.company),
             reverse=True,
         )
+        # The card's grade and the next one down, if it reaches any.
         wanted[ceiling.company] = (
             []
             if ceiling.grade is None
-            else [grade for grade in grades if grade <= ceiling.grade][:2]
+            else [grade for grade in ladder if grade <= ceiling.grade][:2]
         )
     if not any(wanted.values()):
         date, prices = None, {}  # nothing to price, so nothing to look up
     else:
         date = _fresh_date(item, standards, may_look_up)
         prices = queries.graded_prices(item.card, item.variant, date)
-    return [
-        {
-            "company": company,
-            "rows": [
-                {
-                    "grade": f"{grade.normalize():f}",
-                    "price": prices.get((company, grade)),
-                    "date": date,
-                }
-                for grade in grades
-            ],
-        }
+    # Read after the lookup, which saves today's raw price.
+    raw = queries.latest_price(item.card, item.variant)
+    fees = queries.grading_fees()
+    verdicts = [
+        worth.judge(
+            company,
+            tuple(_graded(grade, prices.get((company, grade))) for grade in grades),
+            raw_price=raw.price_usd if raw else None,
+            near_mint=item.condition == CollectionItem.Condition.NEAR_MINT,
+            fees=fees,
+            order=order,
+        )
         for company, grades in wanted.items()
     ]
+    return {"verdicts": worth.best_first(verdicts), "graded_date": date, "raw": raw}
+
+
+def _graded(grade, saved):
+    """A saved GradedPrice, or its absence, as the rules take it."""
+    if saved is None:
+        return worth.Graded(grade)
+    return worth.Graded(grade, saved.price_usd, saved.sales)
 
 
 def _fresh_date(item, standards, may_look_up):
@@ -74,13 +85,17 @@ def _look_up(item, standards):
     if not pricetracker.is_set_up():
         raise pricetracker.NotSetUp
     card_data = tcgdex.get_card(item.card.tcgdex_id)
+    printed = tcgdex.available_variants(card_data)
+    # TCGdex has just sent the raw prices too, so today's are saved. That also
+    # fills in a card that had none.
+    for variant in {item.variant, *printed}:
+        save_price(item.card, card_data, variant)
     product = tcgdex.tcgplayer_id(card_data, item.variant)
     # With no product ID there's nothing to ask for. No credit is spent finding
     # that out, so it isn't remembered.
     if product is None:
         return
     record = pricetracker.lookup(product)
-    printed = tcgdex.available_variants(card_data)
     for variant in {item.variant, *printed}:
         # Variants often share a product, and then this lookup answers for both.
         if tcgdex.tcgplayer_id(card_data, variant) == product:

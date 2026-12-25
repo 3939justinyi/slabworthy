@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import asdict
 
 from django.conf import settings
 from django.contrib import messages
@@ -23,6 +24,7 @@ from . import (
     pricetracker,
     queries,
     tcgdex,
+    worth,
 )
 from .collection import add_to_collection, save_centering, save_label, update_item
 from .demo import TooManyDemos, create_demo_account, is_demo
@@ -31,6 +33,7 @@ from .forms import (
     CollectionFilterForm,
     EditItemForm,
     LabelForm,
+    OrderForm,
     PhotoForm,
     too_large_message,
 )
@@ -261,9 +264,11 @@ def _grades(item, sides, standards):
 @login_required
 @require_POST  # a lookup costs credits, so a link alone mustn't start one
 def graded_prices(request, pk):
-    """One check's graded prices, looked up only if none are saved and fresh.
+    """Whether grading is worth it for one check's card, with the graded prices.
 
-    Problems are still a 200, because HTMX doesn't display error responses.
+    Prices are looked up only if none are saved and fresh, so posting other
+    numbers for the order costs nothing. Problems are still a 200, because HTMX
+    doesn't display error responses.
     """
     item = get_object_or_404(queries.user_items(request.user), pk=pk)
     visit = _visit(request)
@@ -278,14 +283,19 @@ def graded_prices(request, pk):
     if not grades or "ceilings" not in grades:
         raise Http404("That check doesn't have both sides.")
 
-    context = {"item": item}
+    # The button sends no numbers, so it gets the defaults.
+    sent = request.POST if "cards" in request.POST else asdict(worth.Order())
+    form = OrderForm(sent)
+    context = {"item": item, "visit": visit, "form": form}
     try:
-        context["companies"] = graded.price_rows(
-            item,
-            grades["ceilings"],
-            standards,
-            may_look_up=not is_demo(request.user),
-        )
+        if form.is_valid():
+            context |= graded.estimate(
+                item,
+                grades["ceilings"],
+                standards,
+                worth.Order(**form.cleaned_data),
+                may_look_up=not is_demo(request.user),
+            )
     except pricetracker.NotSetUp:
         context["problem"] = "Graded prices aren't set up."
     except graded.NoDemoLookups:

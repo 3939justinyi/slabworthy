@@ -111,3 +111,18 @@ class LabelForm(forms.Form):
     """The optional name of the copy a check was made on."""
 
     label = forms.CharField(max_length=CenteringCheck.LABEL_LENGTH, required=False)
+
+
+class OrderForm(forms.Form):
+    """The numbers behind the grading answers: worth.Order's fields."""
+
+    cards = forms.IntegerField(label="Cards in the order", min_value=1, max_value=1000)
+    shipping = forms.DecimalField(
+        label="Shipping for the whole order, both ways ($)",
+        min_value=0,
+        max_value=10000,
+        decimal_places=2,
+    )
+    selling_fee = forms.DecimalField(
+        label="Selling fee (%)", min_value=0, max_value=100, decimal_places=2
+    )

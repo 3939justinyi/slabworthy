@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from .models import Card, GradingCompany
+from .worth import a_grade
 
 # The check is about 1 point off on average, so a limit of 50/50 is met by 52/48.
 # No other limit is tighter than this, so no other limit is loosened.
@@ -70,7 +71,7 @@ def centering_ceilings(front, back, supertype, standards):
 
 def _misses(standard, front, back, judge_top):
     """(points over, why) for each of a grade's limits the card doesn't meet."""
-    grade = _a(standard.grade)
+    grade = a_grade(standard.grade)
     front_ratios = {"left to right": _shown(front.left_right)}
     if judge_top:
         front_ratios["top to bottom"] = _shown(front.top_bottom)
@@ -123,12 +124,6 @@ def _pair(larger):
     """55 as "55/45", and 57.3 as "57.3/42.7"."""
     larger = float(larger)
     return f"{larger:g}/{round(100 - larger, 1):g}"
-
-
-def _a(grade):
-    """"a 10" or "an 8.5"."""
-    number = _grade(grade)
-    return f"an {number}" if number.startswith("8") else f"a {number}"
 
 
 def _grade(grade):

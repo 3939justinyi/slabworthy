@@ -58,8 +58,9 @@ class GradingFeeAdmin(admin.ModelAdmin):
         "fee",
         "max_card_value",
         "minimum_cards",
+        "members_only",
         "turnaround",
         "is_open",
         "date_checked",
     ]
-    list_filter = ["company", "is_open"]
+    list_filter = ["company", "is_open", "members_only"]

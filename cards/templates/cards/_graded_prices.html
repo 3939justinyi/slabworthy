@@ -1,28 +1,78 @@
 {# What "Show graded prices" puts under its button: a problem, or each #}
-{# company's price at the card's grade and the next one down. #}
+{# company's answer with the sums behind it, then the numbers they assume. #}
+{# Needs item, and visit and form for trying other numbers. #}
 {% if problem %}
   <p><mark>{{ problem }}</mark></p>
 {% else %}
-  <p>Graded prices for the {{ item.get_variant_display }} printing:</p>
-  <ul>
-    {% for entry in companies %}
-      {% for row in entry.rows %}
-        <li>
-          {{ entry.company }} {{ row.grade }}:
-          {% if row.price %}
-            <strong>${{ row.price.price_usd|floatformat:"2g" }}</strong>
-            <small>
-              from {{ row.price.sales }} sale{{ row.price.sales|pluralize }}, as of {{ row.date|date:"M j, Y" }}{% if row.price.sales < 3 %}. Fewer than 3 sales, so don't rely on it{% endif %}
-            </small>
-          {% else %}
-            no sales found
-          {% endif %}
-        </li>
-      {% endfor %}
-      {% if not entry.rows %}
-        <li>{{ entry.company }}: the centering is below the lowest grade checked here.</li>
-      {% endif %}
+  {% if verdicts %}
+    <p>
+      <strong>Is grading worth it?</strong> An estimate, compared with selling
+      this {{ item.get_variant_display }} card raw.<br>
+      <small>
+        {% if raw %}
+          Raw price ${{ raw.price_usd|floatformat:"2g" }}, as of {{ raw.date|date:"M j, Y" }}.
+        {% else %}
+          No raw price.
+        {% endif %}
+        {% if graded_date %}Graded prices as of {{ graded_date|date:"M j, Y" }}.{% endif %}
+      </small>
+    </p>
+    {% for verdict in verdicts %}
+      <p>
+        <strong>{{ verdict.company }}: {{ verdict.answer }}</strong>
+        {% if verdict.why %}<br>{{ verdict.why }}{% endif %}
+        {% if verdict.level %}
+          <br><small>{{ verdict.level.service_level }} service, ${{ verdict.level.fee|floatformat:"2g" }} fee</small>
+        {% endif %}
+      </p>
+      <ul>
+        {% for row in verdict.grades %}
+          <li>
+            {{ verdict.company }} {{ row.grade.normalize }}:
+            {% if row.price is None %}
+              no sales found
+            {% else %}
+              ${{ row.price|floatformat:"2g" }}
+              <small>from {{ row.sales }} sale{{ row.sales|pluralize }}{% if row.few_sales %}, fewer than 3, so don't rely on it{% endif %}</small>
+              {% if row.gain is not None %}
+                <br>
+                <strong>{% if row.gain < 0 %}Loses{% else %}Gains{% endif %} ${{ row.amount|floatformat:"2g" }}</strong>
+              {% endif %}
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
     {% endfor %}
-  </ul>
-  <p><small>Sales from eBay and Fanatics Collect, by way of Pokémon Price Tracker.</small></p>
+    <p>
+      <small>
+        It's an estimate: the grade depends on corners, edges and surface as well
+        as centering, and prices move. Sales are from eBay and Fanatics Collect,
+        by way of Pokémon Price Tracker.
+      </small>
+    </p>
+  {% endif %}
+
+  {# Saved prices are reused, so trying other numbers costs no lookup. #}
+  <form hx-post="{% url 'graded_prices' item.pk %}"
+        hx-target="closest .graded-result"
+        hx-disabled-elt="find button">
+    {% csrf_token %}
+    <input type="hidden" name="visit" value="{{ visit }}">
+    {% for field in form %}
+      {% for error in field.errors %}<p><mark>{{ field.label }}: {{ error }}</mark></p>{% endfor %}
+    {% endfor %}
+    <label>
+      {{ form.cards.label }}
+      <input type="number" name="cards" value="{{ form.cards.value }}" min="1" max="1000" step="1" required>
+    </label>
+    <label>
+      {{ form.shipping.label }}
+      <input type="number" name="shipping" value="{{ form.shipping.value }}" min="0" max="10000" step="0.01" required>
+    </label>
+    <label>
+      {{ form.selling_fee.label }}
+      <input type="number" name="selling_fee" value="{{ form.selling_fee.value }}" min="0" max="100" step="0.01" required>
+    </label>
+    <button type="submit" class="secondary outline">Recalculate</button>
+  </form>
 {% endif %}

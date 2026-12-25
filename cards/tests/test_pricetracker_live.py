@@ -26,6 +26,8 @@ def test_the_price_tracker_still_answers_as_the_code_expects(request):
     assert psa10["count"] > 0
     assert psa10["medianPrice"] > 0
     assert psa10["smartMarketPrice"]["price"] > 0
+    assert psa10["smartMarketPrice"]["confidence"] in {"low", "medium", "high"}
+    assert psa10["minPrice"] <= psa10["maxPrice"]
     assert "psa10" in record["ebay"]["smartPriceOutlierByGrade"]
     standards = list(CenteringStandard.objects.all())
     assert pricetracker.graded_prices(record, "holo", standards)

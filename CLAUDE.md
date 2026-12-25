@@ -46,6 +46,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   graded prices. A lookup costs 2 of 100 credits a day
 - `cards/graded.py`: decides when a graded price lookup is worth making. Saved
   prices are reused for 7 days, and demo accounts never cause one
+- `cards/worth.py`: the rules for whether grading is worth it. No database or
+  network code
 - `cards/centering.py`: measures border widths from the bytes of one photo.
   It has to be told if the photo shows a back (`side="back"`).
   No models or Django. `python manage.py check_centering PHOTO...`, with

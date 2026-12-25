@@ -26,6 +26,7 @@ from .models import (
     CollectionItem,
     GradedPrice,
     GradedPriceLookup,
+    GradingFee,
     PokemonType,
     PriceSnapshot,
 )
@@ -162,6 +163,16 @@ def graded_prices(card, variant, date):
     """{(company, grade): GradedPrice} from that day's lookup."""
     found = GradedPrice.objects.filter(card=card, variant=variant, date=date)
     return {(price.company, price.grade): price for price in found}
+
+
+def latest_price(card, variant):
+    """The newest raw PriceSnapshot of a variant, or None."""
+    return PriceSnapshot.objects.filter(card=card, variant=variant).first()
+
+
+def grading_fees():
+    """Every company's service levels. They're the same for every user."""
+    return list(GradingFee.objects.all())
 
 
 def centering_history(item):

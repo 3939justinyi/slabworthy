@@ -3,10 +3,9 @@
 Slabworthy is a web app for tracking a Pokémon card collection: add cards from
 the TCGdex catalog with their variant and condition, and see what they're worth
 at TCGplayer market prices. Each card also has a centering check from phone
-photos, which are never written to disk, and shows the highest grade that
-centering allows at PSA, Beckett and TAG, with what the card has sold for in that
-grade and the one below. Using this to decide whether grading is worth the fee is
-coming next.
+photos, which are never written to disk, shows the highest grade that centering
+allows at PSA, Beckett and TAG, and estimates whether grading the card is worth
+the fee.
 
 **Live: <https://slabworthy-production.up.railway.app>** (the demo button needs
 no sign up)
@@ -49,6 +48,34 @@ Graded prices need a free key from
 [Pokémon Price Tracker](https://www.pokemonpricetracker.com/api) in `.env` as
 `PRICE_TRACKER_API_KEY`. Everything else works without it.
 
+## Is grading worth it?
+
+For each company the app works out the gain or loss against selling the card raw,
+at the grade its centering allows and at the next grade down:
+
+    (graded price - raw price) x (1 - selling fee) - grading fee - share of shipping
+
+The answer is the first of these that applies
+([`cards/worth.py`](cards/worth.py), which has no database or network code):
+
+| Answer | When |
+|---|---|
+| Can't say | The card isn't marked Near Mint, or has no raw price, no price at the allowed grade, or no service level that will take it |
+| Not worth it | It loses money even at the allowed grade |
+| Can't say | Either grade has no price or fewer than 3 sales, or there's no grade below |
+| Too close to call | The gain or loss at the lower grade is within 10% of that grade's price |
+| Worth it | It makes money even at the lower grade |
+| Only if it gets a 10 (or the allowed grade) | Everything else |
+
+- The grading fee is the company's cheapest open service level that covers the
+  card's price at the allowed grade and accepts that many cards. Members-only
+  levels are never picked.
+- It starts from 1 card, $30 shipping for the whole order both ways and a 13.25%
+  selling fee (eBay's for trading cards). Changing them costs no price lookup.
+- Companies are listed best first: by answer (Worth it, Only if, Too close,
+  Can't say, Not worth it), then by the gain at the allowed grade.
+- It's an estimate. Only centering has been checked, and prices move.
+
 ## Design choices worth asking about
 
 - **Demo accounts.** Each visitor gets a private copy of one sample collection,
@@ -67,14 +94,17 @@ Graded prices need a free key from
   and demo accounts never cause one ([`cards/graded.py`](cards/graded.py)).
 - **The right printing's price.** The price API's main figures cover one printing
   of a card, often 1st Edition on older cards. Reading them for an unlimited holo
-  would overstate it several times over, so the printing is checked first
+  would overstate it several times over, so the printing is checked first. The
+  API's smart price gives way to the median when it has low confidence or falls
+  outside the range of the sales
   ([`cards/pricetracker.py`](cards/pricetracker.py)).
 - **Latest price query.** Prices are kept as one snapshot per card, variant and
   day. The collection page picks the newest for every row with a subquery inside
   a single query, served by the unique index on those three columns, and sorting,
   filtering and totals all build on it
   ([`cards/queries.py`](cards/queries.py)). Snapshots are only taken when a card
-  is added or the sample is reloaded, so each price shows its date.
+  is added, its graded prices are looked up or the sample is reloaded, so each
+  price shows its date.
 
 ---
 

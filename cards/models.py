@@ -264,6 +264,10 @@ class GradingFee(models.Model):
     minimum_cards = models.PositiveIntegerField(
         default=1, validators=[MinValueValidator(1)]
     )
+    members_only = models.BooleanField(
+        default=False,
+        help_text="The grading answers never pick a members' level.",
+    )
     # Text, because companies give it as "45", "90 to 110" or "120 or more".
     turnaround = models.CharField("turnaround (business days)", max_length=30)
     is_open = models.BooleanField(

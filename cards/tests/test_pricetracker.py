@@ -17,6 +17,7 @@ from cards.models import (
     CollectionItem,
     GradedPrice,
     GradedPriceLookup,
+    PriceSnapshot,
 )
 
 from .conftest import FURRET, FakeResponse
@@ -28,11 +29,13 @@ pytestmark = pytest.mark.django_db
 KEY = "test-key-123"
 
 
-def grade(smart, count=10, median=None):
+def grade(smart, count=10, median=None, *, confidence="high", low=None, high=None):
     return {
         "count": count,
         "medianPrice": median,
-        "smartMarketPrice": {"price": smart},
+        "minPrice": low,
+        "maxPrice": high,
+        "smartMarketPrice": {"price": smart, "confidence": confidence},
     }
 
 
@@ -121,9 +124,29 @@ def test_a_holo_is_not_priced_as_a_first_edition():
     assert prices(LUGIA, "holo") == {("PSA", 9.0): (2400, 20)}
 
 
-def test_a_first_edition_is_only_read_from_sales_by_printing():
-    # The main figures are 1st Edition here, but they aren't listed by printing.
-    assert prices(LUGIA, "firstEdition") == {}
+@pytest.mark.parametrize(
+    "grade_data, price",
+    [
+        (grade(900, median=500, confidence="low"), 500),
+        (grade(900, median=500, confidence="medium"), 900),
+        (grade(399, median=500, low=400, high=800), 500),
+        (grade(801, median=500, low=400, high=800), 500),
+        (grade(400, median=500, low=400, high=800), 400),
+        (grade(800, median=500, low=400, high=800), 800),
+    ],
+)
+def test_a_doubtful_smart_price_gives_way_to_the_median(grade_data, price):
+    found = prices(record("Holofoil", {"psa10": grade_data}), "holo")
+
+    assert found == {("PSA", 10.0): (price, 10)}
+
+
+def test_a_first_edition_reads_the_main_figures_when_they_are_1st_edition():
+    assert prices(LUGIA, "firstEdition") == {("PSA", 9.0): (13500, 10)}
+
+
+def test_a_first_edition_is_otherwise_read_from_sales_by_printing():
+    assert prices(record("Holofoil", {"psa9": grade(100)}), "firstEdition") == {}
 
     unlimited_first = record(
         "Unlimited Holofoil",
@@ -294,19 +317,24 @@ def age_the_lookup(days):
     GradedPrice.objects.update(date=then)
 
 
+def today_shown():
+    today = timezone.localdate()
+    return f"{today:%b} {today.day}, {today.year}"
+
+
 def test_prices_are_shown_at_the_grade_and_the_next_one_down(client, item, tracker):
     page = tap(client, item)
 
-    today = timezone.localdate()
-    dated = f"as of {today:%b} {today.day}, {today.year}"
-    assert f"PSA 10: <strong>$40.50</strong> <small> from 12 sales, {dated}" in page
-    assert "PSA 9: <strong>$15.00</strong> <small> from 2 sales" in page
-    assert page.count("Fewer than 3 sales") == 1
+    assert "PSA 10: $40.50 <small>from 12 sales</small>" in page
+    assert "PSA 9: $15.00 <small>from 2 sales, fewer than 3" in page
+    assert page.count("fewer than 3, so") == 1
     assert "PSA 8" not in page
-    assert "Beckett 9.5: <strong>$30.00</strong>" in page
+    assert "Beckett 9.5: $30.00" in page
     assert "Beckett 9: no sales found" in page
     assert "TAG 10: no sales found" in page
     assert "TAG 9: no sales found" in page
+    assert f"Graded prices as of {today_shown()}." in page
+    assert "It's an estimate" in page
 
 
 def test_the_next_grade_down_follows_the_cards_grade(client, item, tracker):
@@ -375,7 +403,7 @@ def test_one_lookup_covers_the_variants_that_share_a_product(client, user, track
 
     page = tap(client, furret_item(user, "reverse"))
 
-    assert "PSA 10: <strong>$55.00</strong>" in page
+    assert "PSA 10: $55.00" in page
     assert "$40.50" not in page
     assert tracker.calls == [219333]
 
@@ -430,6 +458,9 @@ def test_a_card_with_no_product_id_spends_nothing(client, user, tracker):
 
 
 def test_a_card_under_every_lowest_grade_spends_nothing(client, item, tracker):
+    PriceSnapshot.objects.create(
+        card=item.card, variant="normal", date=timezone.localdate(), price_usd=1
+    )
     bad = saved_check(item, front=borders(90), back=borders(99))
 
     page = tap(client, item, bad)
@@ -472,3 +503,146 @@ def test_prices_are_stored_as_money(client, item, tracker):
     saved = GradedPrice.objects.get(company="PSA", grade=10, variant="normal")
     assert (saved.price_usd, saved.sales) == (Decimal("40.50"), 12)
     assert saved.date == timezone.localdate()
+
+
+# The grading answers on the page.
+
+
+def raw_prices():
+    return {(p.variant, str(p.price_usd), p.date) for p in PriceSnapshot.objects.all()}
+
+
+def test_a_lookup_also_saves_todays_raw_prices(client, item, tracker):
+    assert raw_prices() == set()
+
+    page = tap(client, item)
+
+    today = timezone.localdate()
+    assert raw_prices() == {("normal", "0.26", today), ("reverse", "0.42", today)}
+    assert f"Raw price $0.26, as of {today_shown()}." in page
+
+
+def test_each_company_gets_an_answer_and_the_best_is_first(client, item, tracker):
+    page = tap(client, item)
+
+    # PSA and Beckett sell for less than grading costs. TAG has no prices, and
+    # "Can't say" is listed above "Not worth it".
+    assert "Beckett: Not worth it" in page
+    assert "TAG: Can't say" not in page  # escaped in the HTML
+    assert "TAG: Can&#x27;t say" in page
+    assert "PSA: Can&#x27;t say" not in page
+    assert "PSA: Not worth it" in page
+    assert page.index("TAG:") < page.index("PSA:")
+
+
+def test_a_card_that_isnt_near_mint_cant_be_judged(client, item, tracker):
+    item.condition = "LP"
+    item.save()
+
+    page = tap(client, item)
+
+    assert page.count("Can&#x27;t say") == 3
+    assert "isn&#x27;t marked Near Mint" in page
+    assert "PSA 10: $40.50" in page
+    assert "Gains" not in page and "Loses" not in page
+
+
+def test_a_card_with_no_raw_price_cant_be_judged(client, item, tracker, fake_tcgdex):
+    del fake_tcgdex.responses["cards/swsh3-136"]["pricing"]["tcgplayer"]["normal"][
+        "marketPrice"
+    ]
+
+    page = tap(client, item)
+
+    assert page.count("There&#x27;s no raw price") == 3
+    assert "No raw price." in page
+
+
+def tap_with(client, item, check, **numbers):
+    url = reverse("graded_prices", args=[item.pk])
+    data = {"visit": str(check.visit), "cards": 1, "shipping": 30,
+            "selling_fee": "13.25"} | numbers
+    response = client.post(url, data)
+    assert response.status_code == 200
+    return " ".join(response.content.decode().split())
+
+
+def test_the_numbers_are_shown_with_their_defaults(client, item, tracker):
+    page = tap(client, item)
+
+    assert 'name="cards" value="1"' in page
+    assert 'name="shipping" value="30"' in page
+    assert 'name="selling_fee" value="13.25"' in page
+
+
+def test_changing_the_numbers_redoes_the_sums_without_a_lookup(client, item, tracker):
+    check = saved_check(item, front=borders(), back=borders())
+    first = tap(client, item, check)
+
+    page = tap_with(client, item, check, cards=10, shipping=50, selling_fee=0)
+
+    # PSA 10: 40.50 - 0.26 raw, - 39.99 Value - 5 shipping.
+    assert "Loses $4.75" in page and "Loses $4.75" not in first
+    assert 'name="cards" value="10"' in page
+    assert tracker.calls == [219333]
+
+
+def test_numbers_that_make_no_sense_are_refused(client, item, tracker):
+    check = saved_check(item, front=borders(), back=borders())
+
+    page = tap_with(client, item, check, cards=0, selling_fee=101)
+
+    assert "Cards in the order: " in page and "Selling fee (%): " in page
+    assert "PSA 10" not in page
+    assert tracker.calls == []
+
+
+# Charizard as it was on 2026-12-24, from the API and TCGdex to the page.
+
+
+def charizard(client, user, tracker, fake_tcgdex, front):
+    fake_tcgdex.responses["cards/base1-4"] = {
+        "id": "base1-4",
+        "set": {"id": "base1"},
+        "variants": {"holo": True},
+        "pricing": {
+            "tcgplayer": {
+                "holofoil": {"productId": 42382, "marketPrice": 1019.67}
+            }
+        },
+    }
+    tracker.record = record(
+        "Holofoil",
+        {
+            "psa10": grade(7273.13, 43, 9900, confidence="low", low=8100, high=18000),
+            "psa9": grade(3029.07, 247, 1890, low=850, high=4980),
+            "psa8": grade(1198.2, 319, 850, low=396, high=2000),
+        },
+    )
+    card = Card.objects.create(
+        tcgdex_id="base1-4", name="Charizard", supertype="Pokemon"
+    )
+    item = CollectionItem.objects.create(user=user, card=card, variant="holo")
+    check = saved_check(item, front=borders(front), back=borders())
+    return tap(client, item, check)
+
+
+def test_a_charizard_allowing_a_10_is_worth_grading(
+    client, user, tracker, fake_tcgdex
+):
+    page = charizard(client, user, tracker, fake_tcgdex, front=50)
+
+    assert "PSA: Worth it" in page
+    assert "Premier service, $599.00 fee" in page
+    assert "PSA 10: $9,900.00" in page
+    assert "Gains $7,074.69" in page and "Gains $1,114.15" in page
+
+
+def test_a_charizard_allowing_a_9_is_only_worth_it_at_a_9(
+    client, user, tracker, fake_tcgdex
+):
+    page = charizard(client, user, tracker, fake_tcgdex, front=57)
+
+    assert "PSA: Only if it gets a 9" in page
+    assert "Super Express service, $349.00 fee" in page
+    assert "Gains $1,364.15" in page and "Loses $224.13" in page

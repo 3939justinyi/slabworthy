@@ -97,10 +97,7 @@ def graded_prices(record, variant, standards, *, only_variant=False):
         key = f"{COMPANY_KEYS[standard.company]}{standard.grade.normalize():f}"
         key = key.replace(".", "_")
         grade = by_grade.get(key) or {}
-        if outliers.get(key):
-            price = grade.get("medianPrice")
-        else:
-            price = (grade.get("smartMarketPrice") or {}).get("price")
+        price = _price(grade, outliers.get(key))
         if price is None or not grade.get("count"):
             continue
         found.append(
@@ -114,22 +111,40 @@ def graded_prices(record, variant, standards, *, only_variant=False):
     return found
 
 
+def _price(grade, outlier):
+    """The API's smart price for a grade, or the median where that is doubtful.
+
+    It's doubtful if the API flags it as an outlier or has low confidence in it,
+    or if it's outside the range of the sales themselves.
+    """
+    smart = grade.get("smartMarketPrice") or {}
+    price = smart.get("price")
+    doubtful = outlier or smart.get("confidence") == "low"
+    if price is not None:
+        low, high = grade.get("minPrice"), grade.get("maxPrice")
+        doubtful = doubtful or (low is not None and price < low)
+        doubtful = doubtful or (high is not None and price > high)
+    return grade.get("medianPrice") if doubtful else price
+
+
 def _sales_of_printing(record, variant, only_variant):
     """The part of a record holding this printing's graded sales, or {}.
 
     The main figures in record["ebay"] are for one printing only, the "primary"
     one, which on many older cards is 1st Edition. The others are under
-    salesByPrinting. A reverse holo or 1st Edition is only ever read from there,
-    because another printing's price would be wrong.
+    salesByPrinting. The main figures are used only when the primary printing is
+    the one asked for, and never for a reverse holo, because another printing's
+    price would be wrong.
     """
     ebay = record.get("ebay") or {}
     names = PRINTINGS[variant]
-    if variant in (Variant.NORMAL, Variant.HOLO):
+    if variant != Variant.REVERSE:
         primary = (record.get("prices") or {}).get("primaryPrinting")
         # TCGdex may call a card's one printing holo where TCGplayer says
         # normal, or the other way round.
         same_one = (
             only_variant
+            and variant in (Variant.NORMAL, Variant.HOLO)
             and primary in ("Normal", "Holofoil")
             and record.get("printingsAvailable") == [primary]
         )
