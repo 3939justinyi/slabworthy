@@ -39,13 +39,15 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/queries.py`: every read of a user's collection
 - `cards/collection.py`: every change to a user's collection
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
-  `python manage.py load_sample_collection`
+  `python manage.py load_sample_collection`, which also saves graded prices for
+  the three cards in `SAMPLE_CHECKS` (6 credits if they're over 7 days old)
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
 - `cards/pricetracker.py`: the only code that calls Pokémon Price Tracker, for
   graded prices. A lookup costs 2 of 100 credits a day
 - `cards/graded.py`: decides when a graded price lookup is worth making. Saved
-  prices are reused for 7 days, and demo accounts never cause one
+  prices are reused for 7 days. Demo accounts never cause one, and see saved
+  prices of any age
 - `cards/worth.py`: the rules for whether grading is worth it. No database or
   network code
 - `cards/centering.py`: measures border widths from the bytes of one photo.

@@ -109,6 +109,8 @@ def my_collection(request):
         # The fragment also replaces the "cards shown" value above the form.
         context["swap_shown_value"] = True
         return render(request, "cards/_collection_results.html", context)
+    if is_demo(request.user):
+        context["sample_items"] = queries.sample_checked_items(request.user)
     context["value"] = queries.collection_value(request.user)
     context["has_cards"] = queries.user_items(request.user).exists()
     return render(request, "cards/my_collection.html", context)
@@ -286,7 +288,7 @@ def graded_prices(request, pk):
     # The button sends no numbers, so it gets the defaults.
     sent = request.POST if "cards" in request.POST else asdict(worth.Order())
     form = OrderForm(sent)
-    context = {"item": item, "visit": visit, "form": form}
+    context = {"item": item, "visit": visit, "form": form, "sample": check.is_sample}
     try:
         if form.is_valid():
             context |= graded.estimate(

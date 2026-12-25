@@ -135,6 +135,16 @@ def save_centering(item, visit, side, found):
     )
 
 
+def save_sample_check(item, visit, front, back):
+    """A made-up check for the demo, marked as one. front and back are Centering."""
+    save_centering(item, visit, "front", front)
+    save_centering(item, visit, "back", back)
+    check = CenteringCheck.objects.get(item=item, visit=visit)
+    check.is_sample = True
+    check.save(update_fields=["is_sample"])
+    return check
+
+
 def save_label(check, label):
     check.label = label
     check.save(update_fields=["label"])

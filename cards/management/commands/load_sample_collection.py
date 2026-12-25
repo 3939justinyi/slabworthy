@@ -2,7 +2,7 @@ import time
 
 from django.core.management.base import BaseCommand, CommandError
 
-from cards import demo, queries, tcgdex
+from cards import demo, graded, pricetracker, queries, tcgdex
 
 ATTEMPTS = 4
 
@@ -44,3 +44,34 @@ class Command(BaseCommand):
                 f"{unpriced} with no price."
             )
         )
+        self.save_graded_prices(owner)
+
+    def save_graded_prices(self, owner):
+        """Look up the cards with sample checks, for demo accounts to see.
+
+        It runs after the sample is loaded, so a failure here loses nothing.
+        Prices less than a week old are left alone, to save credits.
+        """
+        standards = queries.centering_standards()
+        for item in queries.sample_checked_items(owner):
+            try:
+                graded.look_up_if_stale(item, standards)
+            except pricetracker.NotSetUp:
+                self.warn("Graded prices aren't set up: PRICE_TRACKER_API_KEY is empty.")
+                return
+            except pricetracker.OutOfCredits:
+                self.warn("Out of graded price credits. Run this again tomorrow.")
+                return
+            except (pricetracker.PriceTrackerError, tcgdex.TCGdexError):
+                self.warn(
+                    f"Couldn't get graded prices for {item.card.name}. Run this again."
+                )
+                continue
+            date = queries.graded_lookup_date(item.card, item.variant)
+            if date:
+                self.stdout.write(f"Graded prices for {item.card.name} as of {date}.")
+            else:
+                self.warn(f"TCGdex gives no TCGplayer ID for {item.card.name}.")
+
+    def warn(self, message):
+        self.stdout.write(self.style.WARNING(message))

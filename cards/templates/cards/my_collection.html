@@ -13,6 +13,16 @@
     </p>
     {% include "cards/_shown_value.html" %}
 
+    {% if sample_items %}
+      <p>
+        Is grading worth it? Tap "Show graded prices" on
+        {% for item in sample_items %}
+          <a href="{% url 'item' item.pk %}#checks">{{ item.card.name }}</a>{% if forloop.revcounter == 2 %} or{% elif not forloop.last %},{% endif %}
+        {% endfor %}
+        <small>(sample numbers)</small>.
+      </p>
+    {% endif %}
+
     {# HTMX reloads only the results and puts the choices in the URL. #}
     <form method="get" action="{% url 'my_collection' %}"
           hx-get="{% url 'my_collection' %}"

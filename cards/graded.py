@@ -17,7 +17,7 @@ REUSE_FOR = timedelta(days=7)
 
 
 class NoDemoLookups(Exception):
-    """Nothing fresh is saved, and this user may not spend credits."""
+    """Nothing is saved, and this user may not spend credits."""
 
 
 def estimate(item, ceilings, standards, order, *, may_look_up):
@@ -68,11 +68,23 @@ def _graded(grade, saved):
     return worth.Graded(grade, saved.price_usd, saved.sales)
 
 
+def look_up_if_stale(item, standards):
+    """Save graded prices for a card, unless they're less than a week old.
+
+    For load_sample_collection, whose prices demo accounts then see.
+    """
+    _fresh_date(item, standards, may_look_up=True)
+
+
 def _fresh_date(item, standards, may_look_up):
-    """The date of prices less than a week old, looking them up if need be."""
+    """The date of the prices to show, looking them up if need be.
+
+    They're reused for a week. Someone who may not cause a lookup gets the saved
+    ones however old they are, and the page shows their date.
+    """
     today = timezone.localdate()
     date = queries.graded_lookup_date(item.card, item.variant)
-    if date and today - date < REUSE_FOR:
+    if date and (not may_look_up or today - date < REUSE_FOR):
         return date
     if not may_look_up:
         raise NoDemoLookups

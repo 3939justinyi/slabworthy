@@ -198,6 +198,7 @@ class FakeTracker:
 
     def __init__(self):
         self.record = FURRET_RECORD
+        self.records = {}  # by product ID, where one test needs several cards
         self.status = 200
         self.headers = {}
         self.error = None
@@ -210,7 +211,8 @@ class FakeTracker:
         self.calls.append(params["tcgPlayerId"])
         if self.error:
             raise self.error
-        response = FakeResponse({"data": self.record}, self.status)
+        data = self.records.get(params["tcgPlayerId"], self.record)
+        response = FakeResponse({"data": data}, self.status)
         response.headers = self.headers
         return response
 
@@ -526,13 +528,13 @@ def test_each_company_gets_an_answer_and_the_best_is_first(client, item, tracker
     page = tap(client, item)
 
     # PSA and Beckett sell for less than grading costs. TAG has no prices, and
-    # "Can't say" is listed above "Not worth it".
+    # "Can't say" is listed last.
     assert "Beckett: Not worth it" in page
     assert "TAG: Can't say" not in page  # escaped in the HTML
     assert "TAG: Can&#x27;t say" in page
     assert "PSA: Can&#x27;t say" not in page
     assert "PSA: Not worth it" in page
-    assert page.index("TAG:") < page.index("PSA:")
+    assert page.index("PSA:") < page.index("TAG:")
 
 
 def test_a_card_that_isnt_near_mint_cant_be_judged(client, item, tracker):
@@ -646,3 +648,15 @@ def test_a_charizard_allowing_a_9_is_only_worth_it_at_a_9(
     assert "PSA: Only if it gets a 9" in page
     assert "Super Express service, $349.00 fee" in page
     assert "Gains $1,364.15" in page and "Loses $224.13" in page
+
+
+def test_a_missing_price_shows_what_it_would_take_to_break_even(client, item, tracker):
+    page = tap(client, item)
+
+    # TAG has no prices: 0.26 raw + (59.95 Standard + 30) / 0.8675.
+    assert (
+        "TAG 10: no sales found <br> <small>To break even it would have to sell "
+        "for $103.95 (Standard service, $59.95 fee).</small>"
+    ) in page
+    # A grade with a price doesn't need it.
+    assert page.count("To break even") == 3  # TAG 10, TAG 9 and Beckett 9

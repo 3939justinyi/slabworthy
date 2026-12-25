@@ -4,6 +4,9 @@
 {% if problem %}
   <p><mark>{{ problem }}</mark></p>
 {% else %}
+  {% if sample %}
+    <p><mark>Sample numbers</mark> The centering here wasn't measured from photos.</p>
+  {% endif %}
   {% if verdicts %}
     <p>
       <strong>Is grading worth it?</strong> An estimate, compared with selling
@@ -31,6 +34,10 @@
             {{ verdict.company }} {{ row.grade.normalize }}:
             {% if row.price is None %}
               no sales found
+              {% if row.break_even is not None %}
+                <br>
+                <small>To break even it would have to sell for ${{ row.break_even|floatformat:"2g" }} ({{ row.break_even_level.service_level }} service, ${{ row.break_even_level.fee|floatformat:"2g" }} fee).</small>
+              {% endif %}
             {% else %}
               ${{ row.price|floatformat:"2g" }}
               <small>from {{ row.sales }} sale{{ row.sales|pluralize }}{% if row.few_sales %}, fewer than 3, so don't rely on it{% endif %}</small>

@@ -8,7 +8,8 @@ allows at PSA, Beckett and TAG, and estimates whether grading the card is worth
 the fee.
 
 **Live: <https://slabworthy-production.up.railway.app>** (the demo button needs
-no sign up)
+no sign up). In the demo, follow the "Is grading worth it?" links above the cards
+and tap "Show graded prices".
 
 <img src="docs/demo-collection.jpg" width="320" alt="The demo collection on a phone-width screen">
 
@@ -32,6 +33,7 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"  # paste into .env 
 
 python manage.py migrate
 python manage.py load_sample_collection  # optional: needed for the demo button
+# With a price key, this also spends 6 credits on graded prices for the demo.
 python manage.py runserver
 ```
 
@@ -72,8 +74,12 @@ The answer is the first of these that applies
   levels are never picked.
 - It starts from 1 card, $30 shipping for the whole order both ways and a 13.25%
   selling fee (eBay's for trading cards). Changing them costs no price lookup.
-- Companies are listed best first: by answer (Worth it, Only if, Too close,
-  Can't say, Not worth it), then by the gain at the allowed grade.
+- Where a grade has no sales, the page shows what the card would have to sell for
+  to break even: raw price + (grading fee + share of shipping) / (1 - selling
+  fee), using the cheapest open level that takes a card worth that much.
+- Companies are listed best first: by answer (Worth it, Only if, Too close, Not
+  worth it, Can't say), then by the gain at the allowed grade. "Can't say" is
+  last because it tells the least.
 - It's an estimate. Only centering has been checked, and prices move.
 
 ## Design choices worth asking about
@@ -83,6 +89,10 @@ The answer is the first of these that applies
   it has no password, and it needs no call to TCGdex. Limits are 5 an hour per
   address and 100 at once, and day-old accounts are deleted when a new one is
   made ([`cards/demo.py`](cards/demo.py)).
+- **A demo of the grading answer that costs nothing per visitor.** Three sample
+  cards come with a centering check whose numbers are made up, and labelled
+  "Sample numbers" wherever they show. `load_sample_collection` saves their
+  graded prices, and demo accounts see those, with the date, however old.
 - **Login limit behind a proxy.** On Railway every request arrives from the
   proxy, so limiting by the connecting address would lump all visitors together.
   The app reads `X-Real-IP`, which Railway's edge sets, and locks a username and

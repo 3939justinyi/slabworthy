@@ -207,7 +207,7 @@ def test_the_best_answer_comes_first_then_the_biggest_gain():
         ]
     )
 
-    assert [v.company for v in listed] == ["f", "d", "c", "e", "b", "a"]
+    assert [v.company for v in listed] == ["f", "d", "c", "e", "a", "b"]
 
 
 # Charizard as it was on 2026-12-24, against the fees the migrations load.
@@ -244,3 +244,65 @@ def test_psa_bulk_is_members_only_and_never_picked():
     assert (bulk.company, bulk.service_level) == ("PSA", "Bulk")
     fees = list(GradingFee.objects.all())
     assert worth.cheapest_level(fees, "PSA", Decimal(100), 50).service_level == "Value"
+
+
+# Breaking even, for a grade with no price.
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "company, service, price",
+    [
+        ("PSA", "Value", "80.91"),  # 0.23 + (39.99 + 30) / 0.8675
+        ("Beckett", "Express", "126.97"),
+        ("TAG", "Standard", "103.92"),  # the cheaper levels need 5 or 10 cards
+    ],
+)
+def test_break_even_for_a_23_cent_card(company, service, price):
+    verdict = worth.judge(
+        company,
+        (graded("10", None), graded("9", None)),
+        raw_price=Decimal("0.23"),
+        near_mint=True,
+        fees=list(GradingFee.objects.all()),
+        order=worth.Order(),
+    )
+
+    for row in verdict.grades:
+        assert round(row.break_even, 2) == Decimal(price)
+        assert row.break_even_level.service_level == service
+    assert verdict.answer == "Can't say"
+
+
+def test_nothing_is_gained_or_lost_at_the_break_even_price():
+    order = worth.Order(cards=3)
+    price = worth.break_even(Decimal(50), Decimal(20), order)
+
+    assert round(worth.gain(price, Decimal(50), Decimal(20), order), 9) == 0
+
+
+def test_the_break_even_level_must_take_a_card_worth_that_much():
+    fees = [level("10", max_value="100", name="low"), level("40", name="high")]
+
+    # At $95 raw, breaking even takes $105, which "low" won't accept.
+    price, used = worth.break_even_level(fees, "PSA", Decimal(95), FREE)
+
+    assert (price, used.service_level) == (135, "high")
+    assert worth.break_even_level(fees[:1], "PSA", Decimal(95), FREE) is None
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"raw": None}, {"near_mint": False}, {"fees": []}]
+)
+def test_no_break_even_without_the_sums_to_work_it_out(kwargs):
+    verdict = judge(graded("10", None), **kwargs)
+
+    assert verdict.grades[0].break_even is None
+
+
+def test_a_selling_fee_of_everything_has_no_break_even():
+    order = worth.Order(selling_fee=Decimal(100))
+
+    verdict = judge(graded("10", None), order=order)
+
+    assert verdict.grades[0].break_even is None

@@ -5,6 +5,7 @@ colons, so no real person can have one of these names.
 """
 
 import secrets
+import uuid
 from datetime import timedelta
 
 from django.contrib.auth.hashers import make_password
@@ -12,8 +13,9 @@ from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
 
-from .collection import save_card, save_price
-from .models import CollectionItem, DemoStart
+from .centering import Centering
+from .collection import save_card, save_price, save_sample_check
+from .models import CenteringCheck, CollectionItem, DemoStart
 
 SAMPLE_USERNAME = "sample:collection"
 DEMO_PREFIX = "demo:"
@@ -52,6 +54,31 @@ SAMPLE_CARDS = [
 ]
 
 
+# Made-up border widths in millimetres (left, right, top, bottom), so that demo
+# visitors can see the grading answers. They aren't measurements of any card.
+# The comments give the best company's answer at the prices of 2026-12-24.
+SAMPLE_CHECKS = {
+    # (TCGdex ID, variant): (front, back). All three cards are Near Mint.
+    ("ex3-97", "holo"): (  # Rayquaza ex: "Worth it"
+        (3.12, 2.88, 3.18, 2.82),
+        (3.36, 2.64, 3.24, 2.76),
+    ),
+    ("sv08-238", "holo"): (  # Pikachu ex: "Only if it gets a 10"
+        (3.06, 2.94, 3.12, 2.88),
+        (3.30, 2.70, 3.18, 2.82),
+    ),
+    ("swsh7-95", "holo"): (  # Umbreon VMAX: "Not worth it"
+        (3.42, 2.58, 3.24, 2.76),
+        (3.66, 2.34, 3.48, 2.52),
+    ),
+}
+
+
+def _sample_visit(tcgdex_id, variant):
+    """The same ID on every load, so a sample check is updated, not repeated."""
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"slabworthy:sample/{tcgdex_id}/{variant}")
+
+
 @transaction.atomic
 def load_sample(entries):
     """Make the sample collection match entries and save today's prices.
@@ -64,7 +91,7 @@ def load_sample(entries):
         # Nobody can log in as it.
         defaults={"is_active": False, "password": make_password(None)},
     )
-    kept = []
+    kept, checked = [], []
     for card_data, variant, condition, quantity in entries:
         card = save_card(card_data)
         item, _ = CollectionItem.objects.update_or_create(
@@ -76,7 +103,13 @@ def load_sample(entries):
         )
         save_price(card, card_data, variant)
         kept.append(item.pk)
+        sample = SAMPLE_CHECKS.get((card.tcgdex_id, variant))
+        if sample:
+            front, back = (Centering(*widths) for widths in sample)
+            visit = _sample_visit(card.tcgdex_id, variant)
+            checked.append(save_sample_check(item, visit, front, back).pk)
     owner.collection_items.exclude(pk__in=kept).delete()
+    CenteringCheck.objects.filter(item__user=owner).exclude(pk__in=checked).delete()
     return owner
 
 
@@ -111,7 +144,7 @@ def create_demo_account(ip_address):
     # Locking one row makes simultaneous requests take turns, so neither limit
     # can be slipped past by sending many at once.
     owner = User.objects.select_for_update().filter(username=SAMPLE_USERNAME).first()
-    sample = CollectionItem.objects.filter(user=owner) if owner else []
+    sample = list(CollectionItem.objects.filter(user=owner)) if owner else []
     if not sample:
         return None
 
@@ -126,7 +159,7 @@ def create_demo_account(ip_address):
     delete_oldest_demo_accounts(keep=MAX_DEMO_ACCOUNTS - 1)  # room for this one
     # With no password given, create_user makes an unusable one.
     user = User.objects.create_user(username=DEMO_PREFIX + secrets.token_hex(8))
-    CollectionItem.objects.bulk_create(
+    copies = CollectionItem.objects.bulk_create(
         CollectionItem(
             user=user,
             card_id=item.card_id,
@@ -136,7 +169,17 @@ def create_demo_account(ip_address):
         )
         for item in sample
     )
+    _copy_checks(sample, copies)
     return user
+
+
+def _copy_checks(sample, copies):
+    """Give each copied card the sample checks of the one it was copied from."""
+    copy_of = {item.pk: copy for item, copy in zip(sample, copies)}
+    checks = list(CenteringCheck.objects.filter(item__in=sample, is_sample=True))
+    for check in checks:
+        check.pk, check.item = None, copy_of[check.item_id]
+    CenteringCheck.objects.bulk_create(checks)
 
 
 def is_demo(user):

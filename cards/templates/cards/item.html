@@ -45,11 +45,14 @@
     </form>
   </details>
 
-  <h2>Past centering checks</h2>
+  <h2 id="checks">Past centering checks</h2>
   {% if history %}{% include "cards/_grade_notes.html" %}{% endif %}
   {% for entry in history %}
     <article>
       <p><strong>{{ entry.check.checked_at|date:"M j, Y" }}</strong></p>
+      {% if entry.check.is_sample %}
+        <p><mark>Sample numbers</mark> They weren't measured from photos.</p>
+      {% endif %}
       {% for side, found in entry.sides %}
         <p>
           {{ side|capfirst }}:

@@ -133,6 +133,12 @@ def owned_types(user):
     return PokemonType.objects.filter(cards__collection_items__user=user).distinct()
 
 
+def sample_checked_items(user):
+    """The user's cards that have a check with sample numbers."""
+    checked = user_items(user).filter(centering_checks__is_sample=True)
+    return checked.distinct().order_by("card__name", "pk")
+
+
 def centering_check(item, visit):
     """The check saved from this opening of the page, or None.
 

@@ -124,6 +124,8 @@ class CenteringCheck(models.Model):
     visit = models.UUIDField()
     # Which copy this was, when an entry holds several.
     label = models.CharField(max_length=LABEL_LENGTH, blank=True)
+    # Made-up numbers for the demo, not from photos. Pages say so.
+    is_sample = models.BooleanField("sample numbers", default=False)
 
     front_left = _result_field("front left (mm)")
     front_right = _result_field("front right (mm)")

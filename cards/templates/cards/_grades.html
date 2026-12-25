@@ -6,7 +6,8 @@
   <ul>
     {% for ceiling in grades.ceilings %}<li>{{ ceiling }}</li>{% endfor %}
   </ul>
-  {% if grades.priced %}
+  {# The demo shows saved prices, so it needs no key. #}
+  {% if grades.priced or is_demo %}
     <form hx-post="{% url 'graded_prices' item.pk %}"
           hx-target="next .graded-result"
           hx-disabled-elt="find button">

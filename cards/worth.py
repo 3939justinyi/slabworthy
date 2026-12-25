@@ -20,8 +20,9 @@ TOO_CLOSE = "Too close to call"
 CANT_SAY = "Can't say"
 NOT_WORTH_IT = "Not worth it"
 
-# The order companies are listed in: the most encouraging answer first.
-BEST_FIRST = [WORTH_IT, ONLY_IF, TOO_CLOSE, CANT_SAY, NOT_WORTH_IT]
+# The order companies are listed in: the most encouraging answer first, and
+# "Can't say" last because it tells the least.
+BEST_FIRST = [WORTH_IT, ONLY_IF, TOO_CLOSE, NOT_WORTH_IT, CANT_SAY]
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,10 @@ class Graded:
     price: Decimal | None = None
     sales: int = 0
     gain: Decimal | None = None  # below zero is a loss
+    # Only when there's no price: what it would have to sell for to gain nothing,
+    # and the GradingFee that assumes.
+    break_even: Decimal | None = None
+    break_even_level: object = None
 
     @property
     def amount(self):
@@ -73,22 +78,57 @@ def gain(price, raw_price, fee, order):
     return (price - raw_price) * kept - fee - order.shipping / order.cards
 
 
+def break_even(raw_price, fee, order):
+    """The graded price at which grading gains nothing over selling raw.
+
+    None if the selling fee takes everything, when no price would do.
+    """
+    kept = 1 - order.selling_fee / 100
+    if not kept:
+        return None
+    return raw_price + (fee + order.shipping / order.cards) / kept
+
+
+def _open_to(fees, company, cards):
+    """The company's levels that anyone can send this many cards to, cheapest first."""
+    return sorted(
+        (
+            level
+            for level in fees
+            if level.company == company
+            and level.is_open
+            and not level.members_only
+            and level.minimum_cards <= cards
+        ),
+        key=lambda level: level.fee,
+    )
+
+
+def _covers(level, value):
+    """Whether the level takes a card worth this much."""
+    return level.max_card_value is None or value <= level.max_card_value
+
+
+def break_even_level(fees, company, raw_price, order):
+    """(price, level) for the cheapest level that works for breaking even, or None.
+
+    The level has to take a card worth the break-even price itself.
+    """
+    for level in _open_to(fees, company, order.cards):
+        price = break_even(raw_price, level.fee, order)
+        if price is not None and _covers(level, price):
+            return price, level
+    return None
+
+
 def cheapest_level(fees, company, price, cards):
     """The company's cheapest service level for a card worth price, or None.
 
     It must be open, not for members only, cover the price and accept an order
     of this many cards.
     """
-    fits = [
-        level
-        for level in fees
-        if level.company == company
-        and level.is_open
-        and not level.members_only
-        and level.minimum_cards <= cards
-        and (level.max_card_value is None or price <= level.max_card_value)
-    ]
-    return min(fits, key=lambda level: level.fee, default=None)
+    fits = (level for level in _open_to(fees, company, cards) if _covers(level, price))
+    return next(fits, None)
 
 
 def judge(company, grades, *, raw_price, near_mint, fees, order):
@@ -108,8 +148,23 @@ def judge(company, grades, *, raw_price, near_mint, fees, order):
             else replace(graded, gain=gain(graded.price, raw_price, level.fee, order))
             for graded in grades
         )
+    if near_mint and raw_price is not None:
+        grades = tuple(
+            _with_break_even(graded, fees, company, raw_price, order)
+            for graded in grades
+        )
     answer, why = _answer(grades, level, raw_price, near_mint, order)
     return Verdict(company, answer, why, grades, level)
+
+
+def _with_break_even(graded, fees, company, raw_price, order):
+    """A grade with no price, given the price it would take to break even."""
+    if graded.price is not None:
+        return graded
+    found = break_even_level(fees, company, raw_price, order)
+    if found is None:
+        return graded
+    return replace(graded, break_even=found[0], break_even_level=found[1])
 
 
 def _answer(grades, level, raw_price, near_mint, order):
