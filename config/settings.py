@@ -49,6 +49,10 @@ def env_list(name):
 # empty: the app then says graded prices aren't set up.
 PRICE_TRACKER_API_KEY = os.environ.get('PRICE_TRACKER_API_KEY', '').strip()
 
+# The Claude API key for naming a card from its photo. It may be left empty too.
+# Not ANTHROPIC_API_KEY, so a key meant for something else is never picked up.
+CARD_ID_API_KEY = os.environ.get('CARD_ID_API_KEY', '').strip()
+
 # For example "localhost,127.0.0.1"
 ALLOWED_HOSTS = env_list('ALLOWED_HOSTS')
 # Full origins, for example "https://slabworthy.example"

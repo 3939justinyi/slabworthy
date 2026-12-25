@@ -79,11 +79,20 @@ def number_filter(number):
     return "eq:" + "|".join(forms)
 
 
-def _set_names():
-    """{set ID: set name}, cached for a day so new sets appear on their own."""
+def sets_by_id():
+    """{set ID: the set's summary}, cached for a day so new sets appear."""
     return cache.get_or_set(
-        "tcgdex:set-names",
-        lambda: {s["id"]: s["name"] for s in _get("sets")},
+        "tcgdex:sets",
+        lambda: {s["id"]: s for s in _get("sets")},
+        SET_CACHE_SECONDS,
+    )
+
+
+def get_set(set_id):
+    """One set's full record, with its cards and set code, cached for a day."""
+    return cache.get_or_set(
+        f"tcgdex:set:{set_id}",
+        lambda: _get(f"sets/{quote(set_id, safe='')}"),
         SET_CACHE_SECONDS,
     )
 
@@ -110,13 +119,24 @@ def search_cards(name="", set_name="", number=""):
         return []
     # Excluded by TCGdex itself, so a page of results is never left short.
     # requests sends a list as the same parameter repeated.
-    params["set.id"] = [f"neq:{set_id}" for set_id in _pocket_set_ids()]
+    params["set.id"] = _not_pocket()
     params["pagination:page"] = 1
     params["pagination:itemsPerPage"] = MAX_RESULTS
+    return _search_results(_get("cards", params))
 
-    cards = _get("cards", params)
-    set_names = _set_names() if cards else {}
 
+def cards_with_number(number):
+    """Every card with this number, in one search with no limit on results."""
+    params = {"localId": number_filter(number), "set.id": _not_pocket()}
+    return _search_results(_get("cards", params))
+
+
+def _not_pocket():
+    return [f"neq:{set_id}" for set_id in _pocket_set_ids()]
+
+
+def _search_results(cards):
+    sets = sets_by_id() if cards else {}
     results = []
     for card in cards:
         # Search results carry no set, but a card ID is "<set ID>-<number>".
@@ -126,7 +146,8 @@ def search_cards(name="", set_name="", number=""):
                 "id": card["id"],
                 "name": card["name"],
                 "number": card["localId"],
-                "set_name": set_names.get(set_id, set_id),
+                "set_id": set_id,
+                "set_name": sets.get(set_id, {}).get("name", set_id),
                 "image": card.get("image", ""),
             }
         )

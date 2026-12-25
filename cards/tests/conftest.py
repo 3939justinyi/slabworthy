@@ -1,5 +1,7 @@
 import copy
+import json
 
+import httpx2
 import pytest
 import requests
 from django.core.cache import cache
@@ -36,6 +38,62 @@ FURRET = {
         }
     },
 }
+
+
+# What a Claude reply says was read, unless a test changes it.
+READING = {
+    "is_pokemon_card": True,
+    "in_english": True,
+    "name": "Furret",
+    "number": "136",
+    "set_size": "189",
+    "set_code": "DAA",
+    "stamp": "",
+}
+
+
+class FakeClaude:
+    """Stands in for the network under the anthropic package.
+
+    Its own code still builds the request and reads the reply. Tests change the
+    attributes to set up a case.
+    """
+
+    def __init__(self):
+        self.reading = dict(READING)
+        self.stop_reason = "end_turn"
+        self.text = None  # sent instead of the reading
+        self.status = 200
+        self.error_body = None  # the "error" part of a failed reply
+        self.raises = None  # an httpx2 exception class
+        self.requests = []
+
+    @property
+    def sent(self):
+        """The body of the only request."""
+        (request,) = self.requests
+        return json.loads(request.content)
+
+    def handle(self, transport, request):
+        request.read()
+        self.requests.append(request)
+        if self.raises:
+            raise self.raises("fake", request=request)
+        if self.status != 200:
+            body = {"type": "error", "error": self.error_body}
+            return httpx2.Response(self.status, json=body, request=request)
+        text = json.dumps(self.reading) if self.text is None else self.text
+        body = {
+            "id": "msg_fake",
+            "type": "message",
+            "role": "assistant",
+            "model": json.loads(request.content)["model"],
+            "content": [{"type": "text", "text": text}],
+            "stop_reason": self.stop_reason,
+            "stop_sequence": None,
+            "usage": {"input_tokens": 5000, "output_tokens": 100},
+        }
+        return httpx2.Response(200, json=body, request=request)
 
 
 class FakeResponse:
@@ -93,14 +151,26 @@ def no_network(request, monkeypatch):
 
     monkeypatch.setattr(requests.Session, "request", blocked)
 
+    # The anthropic package uses httpx2. It turns any Exception from the network
+    # into an ordinary connection error, so this has to fail in a way it can't
+    # catch.
+    def blocked_httpx(*args, **kwargs):
+        pytest.fail("A test tried to use the network")
+
+    monkeypatch.setattr(httpx2.HTTPTransport, "handle_request", blocked_httpx)
+    monkeypatch.setattr(
+        httpx2.AsyncHTTPTransport, "handle_async_request", blocked_httpx
+    )
+
 
 @pytest.fixture(autouse=True)
 def test_friendly_settings(request, settings):
     """Tests use plain HTTP, whatever DEBUG is where they run."""
     settings.SECURE_SSL_REDIRECT = False
-    # A laptop's .env may hold a real key. Only a live test gets to see it.
+    # A laptop's .env may hold real keys. Only a live test gets to see them.
     if not request.node.get_closest_marker("live"):
         settings.PRICE_TRACKER_API_KEY = ""
+        settings.CARD_ID_API_KEY = ""
     # The real storage needs collectstatic to have run (admin pages use it).
     settings.STORAGES = settings.STORAGES | {
         "staticfiles": {
@@ -113,4 +183,16 @@ def test_friendly_settings(request, settings):
 def fake_tcgdex(monkeypatch):
     fake = FakeTCGdex()
     monkeypatch.setattr(tcgdex.requests, "get", fake.get)
+    return fake
+
+
+@pytest.fixture
+def fake_claude(monkeypatch, settings):
+    fake = FakeClaude()
+    settings.CARD_ID_API_KEY = "test-card-key"
+    monkeypatch.setattr(
+        httpx2.HTTPTransport,
+        "handle_request",
+        lambda transport, request: fake.handle(transport, request),
+    )
     return fake

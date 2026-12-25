@@ -19,6 +19,7 @@ This is a portfolio project and the owner needs to be able to explain every file
 - Django templates with Pico CSS and HTMX. No custom JavaScript
 - Docker for packaging, Railway for hosting, GitHub Actions for CI
 - Pillow, OpenCV (headless) and numpy for the centering check
+- The `anthropic` package (Claude API) to read what's printed on a card
 
 ## Rules
 
@@ -30,7 +31,7 @@ This is a portfolio project and the owner needs to be able to explain every file
 - **Ask before adding any package.** Approved so far: Django, gunicorn,
   WhiteNoise, psycopg (with its `binary` extra), dj-database-url, python-dotenv,
   pytest, pytest-django, requests, django-axes, Pillow, opencv-python-headless,
-  numpy.
+  numpy, anthropic.
 
 ## Layout
 
@@ -46,7 +47,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   prices of the `SAMPLE_CHECKS` cards when a week old. It never looks up graded
   prices for any other card, and stops itself after an hour
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
-  network (`cards/tests/conftest.py` blocks it)
+  network (`cards/tests/conftest.py` blocks it, for `requests` and for the
+  `httpx2` library under `anthropic`, and empties the API keys)
 - `cards/pricetracker.py`: the only code that calls Pokémon Price Tracker, for
   graded prices. A lookup costs 2 of 100 credits a day
 - `cards/graded.py`: decides when a graded price lookup is worth making. Saved
@@ -54,6 +56,17 @@ This is a portfolio project and the owner needs to be able to explain every file
   prices of any age
 - `cards/worth.py`: the rules for whether grading is worth it. No database or
   network code
+- `cards/claude.py`: the only code that calls Claude. It reads what's printed on
+  a front photo (name, number, set size, set code, 25th or 30th stamp), and
+  what it can't read is empty, never guessed. Claude never picks the card. The
+  key is `CARD_ID_API_KEY`, never `ANTHROPIC_API_KEY`. The photo is sent upright,
+  shrunk and without metadata. Its errors are safe to show on a page. No page
+  uses it yet
+- `cards/identify.py`: finds the card on TCGdex from a reading, best match first.
+  Every card with the number, kept if the name matches loosely; set size, then
+  set code, only order them. Reprints in `cel25cc` and `30th-c` print the
+  original's number, so a 25th or 30th stamp on a card that doesn't fit `cel25`
+  or `30th` looks the name up in the reprint set and puts that first
 - `cards/centering.py`: measures border widths from the bytes of one photo.
   It has to be told if the photo shows a back (`side="back"`).
   No models or Django. `python manage.py check_centering PHOTO...`, with
@@ -85,7 +98,13 @@ This is a portfolio project and the owner needs to be able to explain every file
   measurements, saved to `evaluation/results_build.csv`. `--side back` does the
   unsleeved backs, saved to `evaluation/results_back_build.csv`. Never pass
   `--held-back`, or check a held-back photo any other way, until the owner says so
-- `evaluation/notes.md`: dated results of the centering check on real photos
+- `python manage.py evaluate_identification --model MODEL`: names the building
+  cards from their front photos and compares with `tcgdex_id` in `cards.csv`,
+  saved to `evaluation/results_identify_build_MODEL.csv`. Each run costs money
+  (about 1 cent with `claude-haiku-5-5`, the default, and 17 cents with
+  `claude-sonnet-5-6`). The same rule on `--held-back` applies
+- `evaluation/notes.md`: dated results of the centering check and the card
+  naming on real photos
 
 ## Deployment (Railway)
 
@@ -99,7 +118,8 @@ Built from the `Dockerfile`. Two settings live in the Railway dashboard, because
 service, with the same variables. Its schedule is set in the dashboard.
 
 Variables to set: `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`),
-and `PRICE_TRACKER_API_KEY` for graded prices (the app runs without it).
+`PRICE_TRACKER_API_KEY` for graded prices and `CARD_ID_API_KEY` for naming a
+card from its photo (the app runs without either).
 Railway provides `PORT` and `RAILWAY_PUBLIC_DOMAIN`.
 
 ## Commands
@@ -110,5 +130,6 @@ Railway provides `PORT` and `RAILWAY_PUBLIC_DOMAIN`.
     python manage.py runserver
     pytest
     pytest --live                 # also check the real APIs; costs 2 price credits
+                                  # and one Claude call (under a cent)
     docker build -t slabworthy .
     docker run --rm -p 8000:8000 --env-file .env slabworthy

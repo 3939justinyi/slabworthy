@@ -433,3 +433,39 @@ copies of the fronts, 221 are measured instead of 220, and 33 of 420 ratios are 
 - The border totals were checked against the hand measurements of all 22 backs, held
   back ones included. The 11 building backs alone give the same 6.3 and 7.0.
 - The limits were chosen on these same photos, so this isn't an independent test.
+
+## 2026-12-24: naming cards from their front photos
+
+The first run of `evaluate_identification`, on the 14 building fronts, once with
+each model at low effort. Nothing was tuned before or after. No held-back photo
+was opened.
+
+| | claude-haiku-5-5 | claude-sonnet-5-6 |
+|---|---|---|
+| Best match right | 14 of 14 | 14 of 14 |
+| Right card anywhere in the list | 14 of 14 | 14 of 14 |
+| Average time | 1.6 s | 1.7 s |
+| Average cost | $0.00062 | $0.01213 |
+| Stamp read right, on the 12 stamped cards | 8 | 12 |
+
+**What Haiku misread.** Checked against the photos, where every stamped card
+carries the "30" Pikachu and "30C EN" in the corner.
+
+| Card | Misread |
+|---|---|
+| 41 Chandelure | set code empty, though it prints 30C |
+| 49 Yveltal | stamp "25th", and set code "30CEN" with the language letters |
+| 52 Cosmog | no stamp |
+| 56 Cherubi | stamp "25th" |
+| 57 Lunala | stamp "25th" |
+
+Sonnet misread none of these fields. The names, numbers and set sizes of both
+models led to the right card every time.
+
+**Why the wrong stamps didn't matter here.** None of the 14 is a reprint. A "25th"
+on a 30th card looks the name up in `cel25cc`, finds nothing, and changes
+nothing. A reprint with a missed or wrong stamp would come back as the original,
+or as the other anniversary's reprint.
+
+**Limits.** 14 cards, 12 of them from one set, all in English, and one run each.
+No reprint, so that rule has only been tried on made-up readings.
