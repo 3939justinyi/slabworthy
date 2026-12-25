@@ -52,6 +52,9 @@ This is a portfolio project and the owner needs to be able to explain every file
   the upload limits. Change the rules only here
 - `cards/photo_check.py`: measures one uploaded photo and draws the lines on
   it, all in memory
+- `cards/grading.py`: the highest grade a card's centering allows at each
+  company. The limits and fees are the `CenteringStandard` and `GradingFee`
+  models, edited in the admin
 - `evaluation/cards.csv`: the 29 physical cards for judging the centering check,
   with whether each is in a sleeve. Sleeved cards are tested on fronts only. `photos.csv` beside it names
   their phone photos and which way each card's top points, and `sides.py` uses

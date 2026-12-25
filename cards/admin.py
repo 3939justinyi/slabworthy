@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import Card, CollectionItem, PokemonType, PriceSnapshot
+from .models import (
+    Card,
+    CenteringStandard,
+    CollectionItem,
+    GradingFee,
+    PokemonType,
+    PriceSnapshot,
+)
 
 
 @admin.register(PokemonType)
@@ -30,3 +37,29 @@ class PriceSnapshotAdmin(admin.ModelAdmin):
     list_filter = ["variant", "date"]
     search_fields = ["card__name", "card__tcgdex_id"]
     autocomplete_fields = ["card"]
+
+
+@admin.register(CenteringStandard)
+class CenteringStandardAdmin(admin.ModelAdmin):
+    list_display = [
+        "__str__",
+        "front_limit",
+        "front_one_way_limit",
+        "back_limit",
+        "date_checked",
+    ]
+    list_filter = ["company"]
+
+
+@admin.register(GradingFee)
+class GradingFeeAdmin(admin.ModelAdmin):
+    list_display = [
+        "__str__",
+        "fee",
+        "max_card_value",
+        "minimum_cards",
+        "turnaround",
+        "is_open",
+        "date_checked",
+    ]
+    list_filter = ["company", "is_open"]

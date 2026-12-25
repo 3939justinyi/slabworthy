@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 from django.views.generic import CreateView
 
-from . import photo_check, photo_rules, queries, tcgdex
+from . import grading, photo_check, photo_rules, queries, tcgdex
 from .collection import add_to_collection, save_centering, save_label, update_item
 from .demo import TooManyDemos, create_demo_account
 from .forms import (
@@ -144,10 +144,15 @@ def item_page(request, pk):
         else:
             messages.success(request, "Saved.")
         return redirect(_item_url(kept.pk, _return_url(request)))
+    history = queries.centering_history(item)
+    standards = queries.centering_standards()
+    for entry in history:
+        entry["grades"] = _grades(item, dict(entry["sides"]), standards)
     context = {
         "item": item,
         "form": form,
-        "history": queries.centering_history(item),
+        "history": history,
+        "thin_top": item.card.supertype in grading.THIN_TOP,
         "label_length": CenteringCheck.LABEL_LENGTH,
         "next": _return_url(request),
     }
@@ -172,6 +177,7 @@ def centering_page(request, pk):
         "rules": photo_rules.PHOTO_RULES,
         "sides": CenteringCheck.SIDES,
         "visit": uuid.uuid4(),
+        "thin_top": item.card.supertype in grading.THIN_TOP,
         "label_length": CenteringCheck.LABEL_LENGTH,
         "next": _return_url(request),
     }
@@ -205,14 +211,20 @@ def centering_side(request, pk, side):
     else:
         result = photo_check.Result(refusal=form.errors["photo"][0])
 
-    # What's saved for this side, which a refused retake leaves alone.
-    saved = queries.saved_centering(queries.centering_check(item, visit), side)
+    # What's saved for each side, which a refused retake leaves alone.
+    check = queries.centering_check(item, visit)
+    sides = {
+        name: queries.saved_centering(check, name) for name in CenteringCheck.SIDES
+    }
     context = {
         "item": item,
         "side": side,
         "visit": visit,
         "result": result,
-        "saved": saved,
+        "saved": sides[side],
+        # The grades take both sides, so each upload replaces them too.
+        "grades": _grades(item, sides, queries.centering_standards()),
+        "swap_grades": True,
     }
     response = render(request, "cards/_centering_side.html", context)
     if result.found:
@@ -220,6 +232,22 @@ def centering_side(request, pk, side):
         # was typed before there was a check to put it on.
         response["HX-Trigger"] = "check-saved"
     return response
+
+
+def _grades(item, sides, standards):
+    """What to show for one check's grades, or None if nothing was measured.
+
+    sides is {"front": Centering or None, "back": the same}.
+    """
+    missing = [side for side, found in sides.items() if found is None]
+    if len(missing) == len(sides):
+        return None
+    if missing:
+        return {"missing": missing[0]}
+    ceilings = grading.centering_ceilings(
+        sides["front"], sides["back"], item.card.supertype, standards
+    )
+    return {"ceilings": ceilings}
 
 
 def _visit(request):

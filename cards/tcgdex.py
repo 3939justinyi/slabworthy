@@ -153,5 +153,20 @@ def market_price(card_data, variant):
     for key in PRICE_KEYS[variant]:
         price = (prices.get(key) or {}).get("marketPrice")
         if price is not None:
-            return Decimal(str(price)).quantize(Decimal("0.01"))
+            return _usd(price)
+    # TCGdex sometimes calls a card one variant and files its price under
+    # another. With one of each, there's no doubt whose price it is.
+    if available_variants(card_data) == [variant]:
+        # Besides the prices there are strings, such as "unit".
+        found = [
+            price["marketPrice"]
+            for price in prices.values()
+            if isinstance(price, dict) and price.get("marketPrice") is not None
+        ]
+        if len(found) == 1:
+            return _usd(found[0])
     return None
+
+
+def _usd(price):
+    return Decimal(str(price)).quantize(Decimal("0.01"))

@@ -94,6 +94,39 @@ def test_market_price(variant, prices, expected):
     assert price == (Decimal(expected) if expected else None)
 
 
+def card_record(prices, **variants):
+    return {"variants": variants, "pricing": {"tcgplayer": {"unit": "USD", **prices}}}
+
+
+def test_the_only_price_of_a_one_variant_card_is_used():
+    # As TCGdex has 30th-058: a normal card, priced under holofoil.
+    card = card_record({"holofoil": {"marketPrice": 0.23}}, normal=True, holo=False)
+
+    assert tcgdex.market_price(card, Variant.NORMAL) == Decimal("0.23")
+    # Not a variant the card comes in.
+    assert tcgdex.market_price(card, Variant.REVERSE) is None
+
+
+@pytest.mark.parametrize(
+    "prices, variants",
+    [
+        # Two variants: the one price could belong to the other.
+        ({"holofoil": {"marketPrice": 0.23}}, {"normal": True, "holo": True}),
+        # Two prices: no telling which is right.
+        (
+            {"holofoil": {"marketPrice": 1}, "reverse-holofoil": {"marketPrice": 2}},
+            {"normal": True},
+        ),
+        # A price with no market figure is no price.
+        ({"holofoil": {"lowPrice": 0.01}}, {"normal": True}),
+    ],
+)
+def test_a_price_is_not_borrowed_when_in_doubt(prices, variants):
+    card = card_record(prices, **variants)
+
+    assert tcgdex.market_price(card, Variant.NORMAL) is None
+
+
 def test_search_excludes_every_pocket_set(fake_tcgdex):
     tcgdex.search_cards(name="pikachu")
 

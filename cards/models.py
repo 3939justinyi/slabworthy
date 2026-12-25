@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -183,6 +183,105 @@ class PriceSnapshot(models.Model):
             f"{self.card.name} ({self.get_variant_display()}) "
             f"${self.price_usd} on {self.date}"
         )
+
+
+class GradingCompany(models.TextChoices):
+    """The grading companies, in the order the pages list them."""
+
+    PSA = "PSA", "PSA"
+    BECKETT = "Beckett", "Beckett"
+    TAG = "TAG", "TAG"
+
+
+def _limit_field(label, **kwargs):
+    """A centering limit as the bigger share of the two borders."""
+    return models.DecimalField(
+        label,
+        max_digits=4,
+        decimal_places=1,
+        validators=[MinValueValidator(50), MaxValueValidator(100)],
+        **kwargs,
+    )
+
+
+class CenteringStandard(models.Model):
+    """The most off-centre a card may be for one company's grade."""
+
+    company = models.CharField(max_length=10, choices=GradingCompany)
+    grade = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+    )
+    front_limit = _limit_field("front limit")
+    front_limit.help_text = "The bigger share: 55 means 55/45."
+    # Beckett's 9.5 asks more of one direction than of the other.
+    front_one_way_limit = _limit_field(
+        "front limit one way",
+        null=True,
+        blank=True,
+        help_text=(
+            "Only if one of left to right and top to bottom must also meet a "
+            "tighter limit. A limit of 50 is met by 52/48."
+        ),
+    )
+    back_limit = _limit_field("back limit")
+    source_url = models.URLField("source link", max_length=500)
+    date_checked = models.DateField()
+
+    class Meta:
+        ordering = ["company", "-grade"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "grade"], name="unique_centering_standard"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company} {self.grade.normalize():f}"
+
+
+class GradingFee(models.Model):
+    """What one company's service level costs, and what it will take."""
+
+    company = models.CharField(max_length=10, choices=GradingCompany)
+    service_level = models.CharField(max_length=50)
+    fee = models.DecimalField(
+        "fee per card (USD)",
+        max_digits=8,
+        decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+    max_card_value = models.DecimalField(
+        "max card value (USD)",
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+        help_text="Leave blank if there's no maximum.",
+    )
+    minimum_cards = models.PositiveIntegerField(
+        default=1, validators=[MinValueValidator(1)]
+    )
+    # Text, because companies give it as "45", "90 to 110" or "120 or more".
+    turnaround = models.CharField("turnaround (business days)", max_length=30)
+    is_open = models.BooleanField(
+        "open", default=True, help_text="Untick while it's sold out."
+    )
+    source_url = models.URLField("source link", max_length=500)
+    date_checked = models.DateField()
+
+    class Meta:
+        ordering = ["company", "fee"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "service_level"], name="unique_grading_fee"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company} {self.service_level}"
 
 
 class DemoStart(models.Model):

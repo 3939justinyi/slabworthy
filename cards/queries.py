@@ -1,4 +1,7 @@
-"""Every read of a user's collection. Views call these; nothing here writes."""
+"""Every read of a user's collection, and of the limits it's judged by.
+
+Views call these; nothing here writes.
+"""
 
 from decimal import Decimal
 
@@ -19,6 +22,7 @@ from .centering import EDGES, Centering
 from .models import (
     Card,
     CenteringCheck,
+    CenteringStandard,
     CollectionItem,
     PokemonType,
     PriceSnapshot,
@@ -139,6 +143,11 @@ def saved_centering(check, side):
     if check is None or getattr(check, f"{side}_left") is None:
         return None
     return Centering(**{edge: getattr(check, f"{side}_{edge}") for edge in EDGES})
+
+
+def centering_standards():
+    """Every company's centering limits. They're the same for every user."""
+    return list(CenteringStandard.objects.all())
 
 
 def centering_history(item):

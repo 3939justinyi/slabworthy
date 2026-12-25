@@ -46,6 +46,7 @@
   </details>
 
   <h2>Past centering checks</h2>
+  {% if history %}{% include "cards/_grade_notes.html" %}{% endif %}
   {% for entry in history %}
     <article>
       <p><strong>{{ entry.check.checked_at|date:"M j, Y" }}</strong></p>
@@ -60,6 +61,7 @@
           {% endif %}
         </p>
       {% endfor %}
+      {% include "cards/_grades.html" with grades=entry.grades past=True %}
       {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
     </article>
   {% empty %}

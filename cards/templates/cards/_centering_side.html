@@ -49,3 +49,8 @@
     {% endif %}
   </div>
 </section>
+{% if swap_grades %}
+  <div id="grades" aria-live="polite" hx-swap-oob="true">
+    {% include "cards/_grades.html" %}
+  </div>
+{% endif %}

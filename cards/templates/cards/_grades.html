@@ -1,0 +1,14 @@
+{# One check's highest grades, or what's still needed. Needs grades. past is #}
+{# set for a check in the history, which can't take another photo. #}
+{% if grades.ceilings %}
+  <p>Highest grade the centering allows:</p>
+  <ul>
+    {% for ceiling in grades.ceilings %}<li>{{ ceiling }}</li>{% endfor %}
+  </ul>
+{% elif past %}
+  <p>For the highest grade the centering allows, check again with both the front and back photos.</p>
+{% elif grades.missing %}
+  <p>Add the {{ grades.missing }} photo too, to see the highest grade the centering allows.</p>
+{% else %}
+  <p>Add both photos to see the highest grade the centering allows.</p>
+{% endif %}

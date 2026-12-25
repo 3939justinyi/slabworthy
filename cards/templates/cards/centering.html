@@ -19,4 +19,11 @@
   {% for side in sides %}
     {% include "cards/_centering_side.html" %}
   {% endfor %}
+
+  <h2>Grades</h2>
+  {# Each upload's response replaces this. #}
+  <div id="grades" aria-live="polite">
+    {% include "cards/_grades.html" %}
+  </div>
+  {% include "cards/_grade_notes.html" %}
 {% endblock %}
