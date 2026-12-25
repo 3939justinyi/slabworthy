@@ -338,3 +338,23 @@ at most 3.5 points off.
   7.7 points off.
 - A plain silver border on white paper, with no shadow beside it, is refused.
 - The paper level, the 3% and the second look were chosen on these same photos.
+
+## 2026-12-24: measuring the backs
+
+The backs of the 22 unsleeved cards were measured by hand from the scans, the same
+way as the fronts, and saved to `measurements_back.csv`. Five came round again
+(45, 60, 61, 64 and 65).
+
+**46 and 47 were mixed up.** On `pokemon-0013.jpg` these two backs traded places:
+the back in spot 46 (bottom left) belongs to card 47, and the back in spot 47
+(bottom middle) belongs to card 46. This was checked against the real cards. The
+two labels are now swapped in `measurements_back.csv` and `card_boxes_back.csv`.
+Only the labels changed, not the clicks or widths. The scan itself is as it was.
+
+**Card size.** From the edge clicks, the 22 backs average 62.92 by 87.84 mm.
+
+**Border totals.** Left and right add up to 6.29 mm on average (6.15 to 6.47), and
+top and bottom to 6.99 mm (6.82 to 7.15).
+
+**Second looks.** Over the 10 ratios measured twice, the second look differs from
+the first by 0.3 points on average and 0.6 at most (card 64, left to right).
