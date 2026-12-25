@@ -17,6 +17,8 @@ This is a portfolio project and the owner needs to be able to explain every file
 - Django 6.1 on Python 3.13, from the `slabworthy` conda env
 - PostgreSQL in production, SQLite on the laptop
 - Django templates with Pico CSS and HTMX. No custom JavaScript
+- The Figtree font. It, Pico and HTMX load from jsDelivr, each pinned to a
+  version with an integrity hash
 - Docker for packaging, Railway for hosting, GitHub Actions for CI
 - Pillow, OpenCV (headless) and numpy for the centering check
 - The `anthropic` package (Claude API) to read what's printed on a card
@@ -37,6 +39,17 @@ This is a portfolio project and the owner needs to be able to explain every file
 
 - `config/`: project settings, root URLs, WSGI entry point
 - `cards/`: the only app; tests are in `cards/tests/`
+- `cards/static/cards/slabworthy.css`: every style. It starts with the list of
+  colors, each with a light and a dark value, and points Pico's color variables
+  at it. Nothing below the list writes a color of its own (a test checks), so a
+  new color goes in the list. The design it follows is kept outside the repo
+- `cards/templates/base.html`: the header, and on phones the bottom bar, which
+  is the same links moved by CSS. There's no Guide link until that page exists.
+  Icons are in `templates/icons/` as `.html`, because `test_pictures.py` refuses
+  `.svg` files
+- `cards/look.py`: light or dark mode, in a cookie. Until the header's button is
+  used the page follows the phone: both buttons are sent and CSS shows one. The
+  check page has no button, because reloading would clear the photos
 - `cards/queries.py`: every read of a user's collection
 - `cards/collection.py`: every change to a user's collection
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with

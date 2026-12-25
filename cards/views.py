@@ -21,6 +21,7 @@ from . import (
     graded,
     grading,
     identify,
+    look,
     photo_check,
     photo_rules,
     pricetracker,
@@ -61,6 +62,22 @@ def home(request):
     if request.user.is_authenticated:
         return redirect("my_collection")
     return render(request, "cards/home.html")
+
+
+@require_POST  # it changes a cookie, which a link shouldn't do
+def set_mode(request):
+    """Switch to light or dark, then go back to the page the button was on."""
+    mode = request.POST.get("mode")
+    if mode not in look.MODES:
+        return HttpResponseBadRequest("Choose light or dark.")
+    # The address the browser shows, including filters HTMX put there since the
+    # page loaded, which a hidden field in the form wouldn't have.
+    back = request.META.get("HTTP_REFERER")
+    if not (back and _is_on_this_site(request, back)):
+        back = reverse("home")
+    response = redirect(back)
+    look.remember(response, look.MODE_COOKIE, mode)
+    return response
 
 
 @require_POST  # a link, crawler or link preview only ever sends GET
@@ -132,11 +149,16 @@ def my_collection(request):
 def _return_url(request):
     """Back to the filtered view the user came from, if it is on this site."""
     url = request.POST.get("next") or request.GET.get("next")
-    if url and url_has_allowed_host_and_scheme(
-        url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
+    if url and _is_on_this_site(request, url):
         return url
     return reverse("my_collection")
+
+
+def _is_on_this_site(request, url):
+    """Whether a redirect there stays here, and on HTTPS if we are."""
+    return url_has_allowed_host_and_scheme(
+        url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
 
 
 def _item_url(pk, next_url):
@@ -382,7 +404,7 @@ def centering_label(request, pk):
 
 
 def _status(message):
-    """A new element each time, which restarts the fade in base.html."""
+    """A new element each time, which restarts the fade in the stylesheet."""
     return HttpResponse(format_html("<span>{}</span>", message) if message else "")
 
 

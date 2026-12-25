@@ -1,0 +1,11 @@
+{# The sun or moon: a normal form, so the next page arrives in the other mode. #}
+{# With no mode chosen both are sent, and the stylesheet shows the right one. #}
+<form method="post" action="{% url 'set_mode' %}">
+  {% csrf_token %}
+  {% if mode != "dark" %}
+    <button type="submit" class="round to-dark" name="mode" value="dark" aria-label="Switch to dark mode">{% include "icons/moon.html" %}</button>
+  {% endif %}
+  {% if mode != "light" %}
+    <button type="submit" class="round to-light" name="mode" value="light" aria-label="Switch to light mode">{% include "icons/sun.html" %}</button>
+  {% endif %}
+</form>

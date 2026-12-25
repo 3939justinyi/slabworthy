@@ -1,0 +1,419 @@
+/* Slabworthy's colors. Each has a light value, then a dark one. The browser picks
+   by color-scheme, which Pico already sets from the phone's setting, or from
+   data-theme="light" or "dark" on <html>. */
+:root {
+  --mint: #7fe0c3; /* the one accent, the same in both modes */
+  --ink: #1d1921; /* text on mint */
+  --page: light-dark(#f0ecf4, #1d1921); /* The page itself */
+  --panel: light-dark(#ffffff, #2d2734); /* The binder page, and every other panel */
+  --tab: light-dark(#e2dbe8, #252029); /* The tab that isn't chosen */
+  --off: light-dark(#a99fb2, #7d7385); /* A round button that can't be pressed */
+  --field: light-dark(#ffffff, #362f3d); /* Search box and round buttons */
+  --field-line: light-dark(#cbc1d4, transparent); /* Their edge, and the edge of buttons that sit on the page */
+  --line: light-dark(#e2dbe8, #463d50); /* Lines between rows */
+  --bar: light-dark(#ffffff, #151218); /* The bottom bar */
+  --bar-line: light-dark(#ddd5e4, transparent); /* The line above it */
+  --text: light-dark(#1d1921, #f6f2f5); /* Text */
+  --strong: light-dark(#1d1921, #ffffff); /* Names, prices and headings on panels */
+  --soft: light-dark(#5c5264, #c4bac9); /* Quieter text */
+  --good: light-dark(#0a6a52, #7fe0c3); /* Mint as text: worth grading, and the current page in the bar */
+  --chip: light-dark(#ebe5f0, #443b4c); /* A choice that isn't picked, on a panel */
+  --chip-page: light-dark(#ffffff, #443b4c); /* The same, on the page */
+  --pick: light-dark(#1d1921, #ffffff); /* The picked choice */
+  --on-pick: light-dark(#ffffff, #1d1921); /* Text on it */
+  --answer: light-dark(#1d1921, #ffffff); /* The result panel, always the opposite of the page */
+  --on-answer: light-dark(#ffffff, #1d1921); /* Text on it */
+  --answer-soft: light-dark(#c4bac9, #5a505f); /* Quieter text on it */
+  --hole: light-dark(#e3dce9, #121015); /* The binder's punched holes */
+  --pocket: light-dark(rgba(29,25,33,0.04), rgba(255,255,255,0.09)); /* A card pocket */
+  --pocket-line: light-dark(rgba(29,25,33,0.17), rgba(255,255,255,0.22)); /* Its edge */
+  --sticker: light-dark(#1d1921, #ffffff); /* Price stickers */
+  --on-sticker: light-dark(#ffffff, #1d1921); /* Text on them */
+  --value-1: light-dark(#1d1921, #f6f2f5); /* The value bar: the top card */
+  --value-2: light-dark(#6b5f75, #b9adc2); /* The second card */
+  --value-3: light-dark(#a497af, #85788f); /* The third card */
+  --value-rest: light-dark(#d2c8da, #4d4457); /* Everything else */
+  --ruler-9: light-dark(#b2eddc, #66ab98); /* The centering rulers: the 9 block (the 10 block is mint) */
+  --on-ruler-9: light-dark(#1d1921, #1d1921); /* Text on it */
+  --ruler-8: light-dark(#d0f4ea, #4f746e); /* The 8 block */
+  --on-ruler-8: light-dark(#1d1921, #ffffff); /* Text on it */
+  --ruler-7: light-dark(#e6faf4, #3f5054); /* The 7 block */
+  --on-ruler-7: light-dark(#1d1921, #ffffff); /* Text on it */
+  --ruler-rest: light-dark(#e6e0eb, #372f3f); /* Past the 7 block */
+  --mark: light-dark(#1d1921, #ffffff); /* The line that shows the card */
+  --mark-edge: light-dark(#ffffff, #1d1921); /* The edge around that line */
+  --holder: light-dark(rgba(255,255,255,0.7), rgba(255,255,255,0.12)); /* The clear holder around a card */
+  --holder-line: light-dark(#bfb4c9, rgba(255,255,255,0.45)); /* Its edge */
+  --well: light-dark(rgba(29,25,33,0.1), rgba(0,0,0,0.28)); /* Behind the card inside a slab */
+  --label-line: light-dark(#e2dbe8, transparent); /* The edge of a slab's white label */
+  --glare: light-dark(rgba(255,255,255,0.45), rgba(255,255,255,0.3)); /* The shine across a card pocket */
+  --shadow: 0 10px 26px light-dark(rgba(60,45,75,0.13), rgba(0,0,0,0.35)); /* Under the binder page */
+  --lift: 0 14px 28px light-dark(rgba(60,45,75,0.24), rgba(0,0,0,0.4)); /* Under a card holder */
+}
+
+/* ---- Pico, pointed at the list above ----
+
+   Pico sets its colors on :root in three places, for light, dark and a chosen
+   mode. Writing :root twice outweighs all three. */
+:root:root {
+  --pico-font-family-sans-serif: "Figtree Variable", "Trebuchet MS", Arial, sans-serif;
+  --pico-font-size: 93.75%; /* 15px at every width */
+  --pico-line-height: 1.38;
+
+  --pico-background-color: var(--page);
+  --pico-color: var(--text);
+  --pico-muted-color: var(--soft);
+  --pico-muted-border-color: var(--line);
+  --pico-text-selection-color: var(--mint);
+  --pico-h1-color: var(--strong);
+  --pico-h2-color: var(--strong);
+  --pico-h3-color: var(--strong);
+  --pico-h4-color: var(--strong);
+  --pico-h5-color: var(--strong);
+  --pico-h6-color: var(--strong);
+
+  /* Primary is mint: the main button. Links are plain text, underlined. */
+  --pico-primary: var(--strong);
+  --pico-primary-background: var(--mint);
+  --pico-primary-border: var(--mint);
+  --pico-primary-underline: var(--off);
+  --pico-primary-hover: var(--strong);
+  --pico-primary-hover-background: var(--mint);
+  --pico-primary-hover-border: var(--mint);
+  --pico-primary-hover-underline: var(--strong);
+  --pico-primary-focus: var(--good);
+  --pico-primary-inverse: var(--ink);
+
+  --pico-secondary: var(--soft);
+  --pico-secondary-background: var(--pick);
+  --pico-secondary-border: var(--pick);
+  --pico-secondary-underline: var(--off);
+  --pico-secondary-hover: var(--strong);
+  --pico-secondary-hover-background: var(--pick);
+  --pico-secondary-hover-border: var(--pick);
+  --pico-secondary-focus: var(--good);
+  --pico-secondary-inverse: var(--on-pick);
+
+  --pico-contrast: var(--strong);
+  --pico-contrast-background: var(--pick);
+  --pico-contrast-border: var(--pick);
+  --pico-contrast-underline: var(--off);
+  --pico-contrast-hover: var(--strong);
+  --pico-contrast-hover-background: var(--pick);
+  --pico-contrast-hover-border: var(--pick);
+  --pico-contrast-focus: var(--good);
+  --pico-contrast-inverse: var(--on-pick);
+
+  --pico-box-shadow: var(--shadow);
+  --pico-mark-background-color: var(--chip-page);
+  --pico-mark-color: var(--strong);
+  --pico-ins-color: var(--good);
+  --pico-del-color: var(--strong);
+  --pico-code-background-color: var(--chip);
+  --pico-code-color: var(--soft);
+  --pico-table-border-color: var(--line);
+  --pico-table-row-stripped-background-color: var(--chip);
+
+  --pico-form-element-background-color: var(--field);
+  --pico-form-element-selected-background-color: var(--chip);
+  --pico-form-element-border-color: var(--field-line);
+  --pico-form-element-color: var(--strong);
+  --pico-form-element-placeholder-color: var(--soft);
+  --pico-form-element-active-background-color: var(--field);
+  --pico-form-element-active-border-color: var(--good);
+  --pico-form-element-focus-color: var(--good);
+  --pico-form-element-invalid-border-color: var(--strong);
+  --pico-form-element-invalid-active-border-color: var(--strong);
+  --pico-form-element-invalid-focus-color: var(--strong);
+  --pico-form-element-valid-border-color: var(--field-line);
+  --pico-form-element-valid-active-border-color: var(--good);
+  --pico-form-element-valid-focus-color: var(--good);
+  --pico-switch-background-color: var(--chip);
+  --pico-switch-color: var(--strong);
+  --pico-range-border-color: var(--chip);
+  --pico-range-active-border-color: var(--off);
+  --pico-progress-background-color: var(--chip);
+
+  --pico-card-background-color: var(--panel);
+  --pico-card-border-color: var(--panel);
+  --pico-card-sectioning-background-color: var(--panel);
+  --pico-dropdown-background-color: var(--panel);
+  --pico-dropdown-border-color: var(--line);
+  --pico-dropdown-hover-background-color: var(--chip);
+  --pico-modal-overlay-background-color: var(--pocket);
+
+  /* Pico draws these with colors of its own inside each picture, so they're
+     turned off or drawn again below. */
+  --pico-icon-search: none;
+  --pico-icon-valid: none;
+  --pico-icon-invalid: none;
+  --pico-icon-chevron: none;
+  --pico-icon-loading: none;
+}
+
+::selection { background: var(--mint); color: var(--ink); }
+
+/* ---- Type ---- */
+h1, h2, h3 { font-weight: 800; }
+h1 { --pico-font-size: 2.25rem; line-height: 1.05; letter-spacing: -0.02em; }
+h2 { --pico-font-size: 1.45rem; letter-spacing: -0.01em; }
+h3 { --pico-font-size: 1.2rem; }
+a:hover { color: var(--strong); }
+hgroup { margin-bottom: var(--pico-block-spacing-vertical); }
+hgroup h1 { margin-bottom: 0.5rem; }
+
+/* ---- Page, header and bottom bar ---- */
+
+/* One centered column. */
+header.container, main.container, footer.container {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
+header.site-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  padding-bottom: 0;
+  min-height: 64px;
+}
+main.container { padding-top: 14px; padding-bottom: 8px; }
+.brand {
+  margin-right: auto;
+  color: var(--strong);
+  font-size: 1.2rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-header form { margin: 0; }
+.header-link {
+  color: var(--soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+button.plain {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 1rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+button.round {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  color: var(--strong);
+}
+button.plain:focus-visible, button.round:focus-visible, .site-nav a:focus-visible {
+  outline: 2px solid var(--good);
+  outline-offset: 2px;
+}
+/* With no mode chosen the page has both buttons, and the phone's setting picks
+   the one that switches away from it. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .to-light { display: none; }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .to-dark { display: none; }
+}
+
+nav.site-nav { display: flex; align-items: center; gap: 22px; }
+.site-nav a {
+  color: var(--soft);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-nav a[aria-current="page"] { color: var(--good); font-weight: 700; }
+.site-nav a.add-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--mint);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+/* Phones: the links become a bar along the bottom, clear of the home bar. */
+@media (max-width: 599px) {
+  .who { display: none; }
+  nav.site-nav {
+    position: fixed;
+    z-index: 10;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    /* The third column is left empty, which keeps Add card in the middle. On
+       the narrowest phones it gives up room before the first link does. */
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px max(20px, env(safe-area-inset-right))
+             calc(18px + env(safe-area-inset-bottom))
+             max(20px, env(safe-area-inset-left));
+    border-top: 1px solid var(--bar-line);
+    background: var(--bar);
+  }
+  .site-nav a:first-child { justify-self: center; padding: 12px 6px; }
+  .site-nav a.add-card {
+    height: 50px;
+    padding: 0 20px;
+    border-radius: 25px;
+    font-size: 1.07rem;
+  }
+  body.has-bar { padding-bottom: calc(81px + env(safe-area-inset-bottom)); }
+  /* Keeps a focused field from hiding behind the bar. */
+  html { scroll-padding-bottom: 96px; }
+}
+
+footer.container { padding-top: 16px; padding-bottom: 20px; color: var(--soft); }
+footer hr { margin-bottom: 12px; }
+
+/* ---- Buttons ---- */
+button, [role="button"], [type="submit"], [type="button"] {
+  border-radius: 999px;
+  font-size: 1.07rem;
+  font-weight: 800;
+  min-height: 46px;
+}
+a[role="button"] { display: flex; align-items: center; justify-content: center; }
+/* Outlined: a button that sits on the page or on a panel without shouting.
+   .outline is written twice to outweigh Pico's ".outline.secondary". */
+:is(button, [type="submit"], [role="button"]).outline.outline {
+  --pico-background-color: var(--field);
+  --pico-border-color: var(--field-line);
+  --pico-color: var(--strong);
+}
+:is(button, [type="submit"], [role="button"]).outline.outline:is(:hover, :active, :focus) {
+  --pico-background-color: var(--field);
+  --pico-border-color: var(--off);
+  --pico-color: var(--strong);
+}
+[type="file"]::file-selector-button {
+  --pico-background-color: var(--chip);
+  --pico-border-color: var(--field-line);
+  --pico-color: var(--strong);
+  border-radius: 999px;
+  font-weight: 700;
+}
+[type="file"]::file-selector-button:is(:hover, :active, :focus) {
+  --pico-background-color: var(--chip);
+  --pico-border-color: var(--off);
+  --pico-color: var(--strong);
+}
+
+/* ---- Fields ---- */
+/* 16px or more, or an iPhone zooms in on the field being typed in. */
+input:not([type="checkbox"], [type="radio"]), select, textarea {
+  font-size: 1.07rem;
+}
+input:not([type="checkbox"], [type="radio"], [type="file"]), select {
+  border-radius: 23px;
+}
+textarea { border-radius: 16px; }
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])[type="search"] {
+  padding-inline-start: 18px;
+  background-image: none;
+}
+/* The chevron on a list, from two triangles. */
+select:not([multiple], [size]) {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--soft) 50%),
+    linear-gradient(135deg, var(--soft) 50%, transparent 50%);
+  background-position: right 22px center, right 17px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+[aria-invalid] { background-image: none; }
+
+/* ---- Panels ---- */
+/* Forms that aren't in an <article> or <details> get the same panel. */
+#photo-reader > form:first-of-type, #card-search > form, section[id^="side-"], #grades {
+  margin-bottom: var(--pico-spacing);
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+section[id^="side-"] img { border-radius: 8px; }
+article {
+  padding: 18px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+/* A highlight needs a shade that shows on the panel it's in. */
+article mark, details mark, section[id^="side-"] mark, #photo-reader > form mark, #grades mark {
+  background: var(--chip);
+}
+mark { padding: 2px 8px; border-radius: 8px; box-decoration-break: clone; }
+main details {
+  margin-bottom: var(--pico-spacing);
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+main details summary { font-weight: 700; }
+/* The chevron is cut from the text color, so it needs no color of its own. */
+details summary::after {
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / 1rem no-repeat;
+}
+
+/* Pico's spinner, drawn in the text color. */
+[aria-busy="true"]:not(input, select, textarea, html, form)::before {
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* ---- Parts of particular pages ---- */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: var(--pico-spacing);
+}
+.card-grid article { margin: 0; padding: 0.75rem; overflow-wrap: anywhere; }
+.card-grid a { color: inherit; text-decoration: none; }
+.card-grid img { display: block; margin: 0 auto 0.5rem; }
+/* A whole tile is one link, but reads as a card rather than as link text. */
+.card-link { display: block; color: inherit; text-decoration: none; }
+.card-link article { height: 100%; }
+/* The loading and error messages take no room until they're needed. */
+.uploading, .upload-failed { display: none; }
+.htmx-request .uploading { display: block; }
+/* A finished upload replaces the file input with an empty one. So a photo
+   still chosen while nothing is uploading means the upload failed. */
+input[type=file]:valid ~ .upload-failed { display: block; }
+.htmx-request input[type=file] ~ .upload-failed { display: none; }
+/* Each message is a new <span>, so each one shows and then fades. An old
+   "saved" can't then be taken for a later save that failed. */
+.label-status { display: block; margin-bottom: var(--pico-spacing); }
+.label-status span { animation: fade 1s 4s forwards; }
+@keyframes fade { to { opacity: 0; } }

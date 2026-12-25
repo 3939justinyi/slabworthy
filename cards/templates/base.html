@@ -1,8 +1,9 @@
-<!doctype html>
-<html lang="en">
+{% load static %}<!doctype html>
+<html lang="en"{% if mode %} data-theme="{{ mode }}"{% endif %}>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# viewport-fit=cover lets the bottom bar leave room for the iPhone's home bar. #}
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   {# Going back reloads from the server, so filter boxes always match the URL. #}
   <meta name="htmx-config"
         content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
@@ -11,61 +12,39 @@
         href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css"
         integrity="sha384-L1dWfspMTHU/ApYnFiMz2QID/PlP1xCW9visvBdbEkOLkSSWsP6ZJWhPw6apiXxU"
         crossorigin="anonymous">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/@fontsource-variable/figtree@6.0.0/index.css"
+        integrity="sha384-dg0Y8FnNjRB0eg12Mfwl2f4Hgl6g32YQ4BQGUR78wI2LSWS9UPGsRK1uOmNhnAba"
+        crossorigin="anonymous">
+  <link rel="stylesheet" href="{% static 'cards/slabworthy.css' %}">
   <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js"
           integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
           crossorigin="anonymous" defer></script>
-  <style>
-    /* Narrow screens: let the nav wrap and drop the username to save room. */
-    nav, nav ul { flex-wrap: wrap; }
-    @media (max-width: 36rem) { .nav-user { display: none; } }
-    .card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-      gap: 0.75rem;
-    }
-    .card-grid article { margin: 0; padding: 0.75rem; overflow-wrap: anywhere; }
-    .card-grid img { display: block; margin: 0 auto 0.5rem; }
-    /* A whole tile is one link, but reads as a card rather than as link text. */
-    .card-link { display: block; color: inherit; text-decoration: none; }
-    .card-link article { height: 100%; }
-    /* The loading and error messages take no room until they're needed. */
-    .uploading, .upload-failed { display: none; }
-    .htmx-request .uploading { display: block; }
-    /* A finished upload replaces the file input with an empty one. So a photo
-       still chosen while nothing is uploading means the upload failed. */
-    input[type=file]:valid ~ .upload-failed { display: block; }
-    .htmx-request input[type=file] ~ .upload-failed { display: none; }
-    /* Each message is a new <span>, so each one shows and then fades. An old
-       "saved" can't then be taken for a later save that failed. */
-    .label-status { display: block; margin-bottom: var(--pico-spacing); }
-    .label-status span { animation: fade 1s 4s forwards; }
-    @keyframes fade { to { opacity: 0; } }
-  </style>
 </head>
-<body>
-  <header class="container">
-    <nav>
-      <ul>
-        <li><a href="{% url 'home' %}"><strong>Slabworthy</strong></a></li>
-      </ul>
-      <ul>
-        {% if user.is_authenticated %}
-          <li><a href="{% url 'my_collection' %}">My Collection</a></li>
-          <li><a href="{% url 'add_card_search' %}">Add Card</a></li>
-          <li class="nav-user">{% if is_demo %}Demo{% else %}{{ user.get_username }}{% endif %}</li>
-          <li>
-            {# Django only allows logging out with a POST request. #}
-            <form method="post" action="{% url 'logout' %}" style="margin: 0">
-              {% csrf_token %}
-              <button type="submit" class="outline" style="margin: 0">Log out</button>
-            </form>
-          </li>
-        {% else %}
-          <li><a href="{% url 'login' %}">Log in</a></li>
-          <li><a href="{% url 'signup' %}">Sign up</a></li>
-        {% endif %}
-      </ul>
-    </nav>
+<body{% if user.is_authenticated %} class="has-bar"{% endif %}>
+  <header class="container site-header">
+    <a class="brand" href="{% url 'home' %}">Slabworthy</a>
+    {% if user.is_authenticated %}
+      {# One set of links: in the header, and a bottom bar on phones. #}
+      {% with here=request.resolver_match.url_name %}
+        <nav class="site-nav" aria-label="Main">
+          <a href="{% url 'my_collection' %}"{% if here == "my_collection" or here == "item" or here == "centering" %} aria-current="page"{% endif %}>Collection</a>
+          <a class="add-card" href="{% url 'add_card_search' %}"{% if here == "add_card_search" or here == "add_card" %} aria-current="page"{% endif %}>{% include "icons/camera.html" %}Add card</a>
+        </nav>
+      {% endwith %}
+      <span class="who header-link">{% if is_demo %}Demo{% else %}{{ user.get_username }}{% endif %}</span>
+    {% endif %}
+    {% block mode_button %}{% include "_mode_button.html" %}{% endblock %}
+    {% if user.is_authenticated %}
+      {# Django only allows logging out with a POST request. #}
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="plain">Log out</button>
+      </form>
+    {% else %}
+      <a class="header-link" href="{% url 'login' %}">Log in</a>
+      <a class="header-link" href="{% url 'signup' %}">Sign up</a>
+    {% endif %}
   </header>
 
   <main class="container">

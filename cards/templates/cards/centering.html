@@ -2,6 +2,9 @@
 
 {% block title %}Check centering: {{ item.card.name }}{% endblock %}
 
+{# No sun or moon here: a reload would clear the photos being checked. #}
+{% block mode_button %}{% endblock %}
+
 {% block content %}
   <p><a href="{% url 'item' item.pk %}?next={{ next|urlencode:'' }}">← Back to {{ item.card.name }}</a></p>
   <h1>Check centering</h1>

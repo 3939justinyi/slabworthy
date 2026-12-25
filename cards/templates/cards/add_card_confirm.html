@@ -14,15 +14,17 @@
       {% endif %}
     </div>
     <div>
-      {% if variants %}
-        <form method="post">
-          {% csrf_token %}
-          {{ form }}
-          <button type="submit">Add to my collection</button>
-        </form>
-      {% else %}
-        <p>TCGdex lists no variants for this card, so it can't be added yet.</p>
-      {% endif %}
+      <article>
+        {% if variants %}
+          <form method="post">
+            {% csrf_token %}
+            {{ form }}
+            <button type="submit">Add to my collection</button>
+          </form>
+        {% else %}
+          <p>TCGdex lists no variants for this card, so it can't be added yet.</p>
+        {% endif %}
+      </article>
       <p><a href="{% url 'add_card_search' %}">Back to search</a></p>
     </div>
   </div>

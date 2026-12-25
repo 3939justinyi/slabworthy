@@ -123,6 +123,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'cards.demo.demo_flag',
+                'cards.look.chosen_mode',
             ],
         },
     },
