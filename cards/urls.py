@@ -21,6 +21,11 @@ urlpatterns = [
         views.centering_side,
         name="centering_side",
     ),
+    path(
+        "collection/<int:pk>/graded-prices/",
+        views.graded_prices,
+        name="graded_prices",
+    ),
     path("cards/add/", views.add_card_search, name="add_card_search"),
     path("cards/search/", views.card_search_results, name="card_search"),
     path("cards/add/<str:tcgdex_id>/", views.add_card, name="add_card"),

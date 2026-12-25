@@ -1,10 +1,24 @@
 {# One check's highest grades, or what's still needed. Needs grades. past is #}
-{# set for a check in the history, which can't take another photo. #}
+{# set for a check in the history, which can't take another photo. Also needs #}
+{# item, and visit for the check the prices button belongs to. #}
 {% if grades.ceilings %}
   <p>Highest grade the centering allows:</p>
   <ul>
     {% for ceiling in grades.ceilings %}<li>{{ ceiling }}</li>{% endfor %}
   </ul>
+  {% if grades.priced %}
+    <form hx-post="{% url 'graded_prices' item.pk %}"
+          hx-target="next .graded-result"
+          hx-disabled-elt="find button">
+      {% csrf_token %}
+      <input type="hidden" name="visit" value="{{ visit }}">
+      <button type="submit" class="secondary">Show graded prices</button>
+      <p class="uploading" aria-busy="true">Getting graded prices…</p>
+    </form>
+    <div class="graded-result" aria-live="polite"></div>
+  {% else %}
+    <p>Graded prices aren't set up.</p>
+  {% endif %}
 {% elif past %}
   <p>For the highest grade the centering allows, check again with both the front and back photos.</p>
 {% elif grades.missing %}

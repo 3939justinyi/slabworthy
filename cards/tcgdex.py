@@ -168,5 +168,24 @@ def market_price(card_data, variant):
     return None
 
 
+def tcgplayer_id(card_data, variant):
+    """TCGplayer's product ID, from beside the variant's price, or None."""
+    prices = (card_data.get("pricing") or {}).get("tcgplayer") or {}
+    for key in PRICE_KEYS[variant]:
+        product = (prices.get(key) or {}).get("productId")
+        if product is not None:
+            return product
+    # As in market_price: a card with one variant may file it under another name.
+    if available_variants(card_data) == [variant]:
+        found = {
+            price["productId"]
+            for price in prices.values()
+            if isinstance(price, dict) and price.get("productId") is not None
+        }
+        if len(found) == 1:
+            return found.pop()
+    return None
+
+
 def _usd(price):
     return Decimal(str(price)).quantize(Decimal("0.01"))

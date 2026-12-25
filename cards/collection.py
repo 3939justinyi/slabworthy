@@ -10,6 +10,8 @@ from .models import (
     Card,
     CenteringCheck,
     CollectionItem,
+    GradedPrice,
+    GradedPriceLookup,
     PokemonType,
     PriceSnapshot,
 )
@@ -46,6 +48,23 @@ def save_price(card, card_data, variant):
             date=timezone.localdate(),
             defaults={"price_usd": price},
         )
+
+
+@transaction.atomic
+def save_graded_prices(card, variant, prices):
+    """Today's lookup for a variant, remembered even when it found nothing.
+
+    prices is a list of pricetracker.graded_prices' dicts.
+    """
+    today = timezone.localdate()
+    GradedPriceLookup.objects.update_or_create(
+        card=card, variant=variant, defaults={"date": today}
+    )
+    GradedPrice.objects.filter(card=card, variant=variant, date=today).delete()
+    GradedPrice.objects.bulk_create(
+        GradedPrice(card=card, variant=variant, date=today, **price)
+        for price in prices
+    )
 
 
 @transaction.atomic

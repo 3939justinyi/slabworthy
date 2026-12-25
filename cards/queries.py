@@ -24,6 +24,8 @@ from .models import (
     CenteringCheck,
     CenteringStandard,
     CollectionItem,
+    GradedPrice,
+    GradedPriceLookup,
     PokemonType,
     PriceSnapshot,
 )
@@ -148,6 +150,18 @@ def saved_centering(check, side):
 def centering_standards():
     """Every company's centering limits. They're the same for every user."""
     return list(CenteringStandard.objects.all())
+
+
+def graded_lookup_date(card, variant):
+    """The day these graded prices were last looked up, or None if never."""
+    lookup = GradedPriceLookup.objects.filter(card=card, variant=variant).first()
+    return lookup and lookup.date
+
+
+def graded_prices(card, variant, date):
+    """{(company, grade): GradedPrice} from that day's lookup."""
+    found = GradedPrice.objects.filter(card=card, variant=variant, date=date)
+    return {(price.company, price.grade): price for price in found}
 
 
 def centering_history(item):

@@ -284,6 +284,65 @@ class GradingFee(models.Model):
         return f"{self.company} {self.service_level}"
 
 
+class GradedPrice(models.Model):
+    """What one variant of a card sells for in one company's grade."""
+
+    card = models.ForeignKey(
+        Card, on_delete=models.CASCADE, related_name="graded_prices"
+    )
+    variant = models.CharField(max_length=20, choices=Variant)
+    company = models.CharField(max_length=10, choices=GradingCompany)
+    grade = models.DecimalField(max_digits=3, decimal_places=1)
+    price_usd = models.DecimalField(
+        "price (USD)",
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+    sales = models.PositiveIntegerField("number of sales")
+    # The day it was looked up, not the day of a sale.
+    date = models.DateField()
+
+    class Meta:
+        ordering = ["-date", "company", "-grade"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["card", "variant", "company", "grade", "date"],
+                name="unique_graded_price",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.card.name} ({self.get_variant_display()}) "
+            f"{self.company} {self.grade.normalize():f} ${self.price_usd}"
+        )
+
+
+class GradedPriceLookup(models.Model):
+    """When a variant's graded prices were last looked up.
+
+    Kept apart from the prices, so that a lookup which found none is remembered
+    too and isn't paid for again.
+    """
+
+    card = models.ForeignKey(
+        Card, on_delete=models.CASCADE, related_name="graded_lookups"
+    )
+    variant = models.CharField(max_length=20, choices=Variant)
+    date = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["card", "variant"], name="unique_graded_price_lookup"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.card.name} ({self.get_variant_display()}) on {self.date}"
+
+
 class DemoStart(models.Model):
     """One demo account made from one address, kept only for the hourly limit.
 

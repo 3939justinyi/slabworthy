@@ -61,7 +61,7 @@
           {% endif %}
         </p>
       {% endfor %}
-      {% include "cards/_grades.html" with grades=entry.grades past=True %}
+      {% include "cards/_grades.html" with grades=entry.grades past=True visit=entry.check.visit %}
       {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
     </article>
   {% empty %}

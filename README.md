@@ -4,8 +4,9 @@ Slabworthy is a web app for tracking a Pokémon card collection: add cards from
 the TCGdex catalog with their variant and condition, and see what they're worth
 at TCGplayer market prices. Each card also has a centering check from phone
 photos, which are never written to disk, and shows the highest grade that
-centering allows at PSA, Beckett and TAG. Using it to decide whether grading is
-worth the fee is coming next.
+centering allows at PSA, Beckett and TAG, with what the card has sold for in that
+grade and the one below. Using this to decide whether grading is worth the fee is
+coming next.
 
 **Live: <https://slabworthy-production.up.railway.app>** (the demo button needs
 no sign up)
@@ -40,9 +41,13 @@ Then open <http://127.0.0.1:8000>.
 ## Run the tests
 
 ```bash
-pytest         # TCGdex is faked; nothing touches the network
-pytest --live  # also checks the real TCGdex still behaves as the code expects
+pytest         # the APIs are faked; nothing touches the network
+pytest --live  # also checks the real APIs still behave as the code expects
 ```
+
+Graded prices need a free key from
+[Pokémon Price Tracker](https://www.pokemonpricetracker.com/api) in `.env` as
+`PRICE_TRACKER_API_KEY`. Everything else works without it.
 
 ## Design choices worth asking about
 
@@ -56,6 +61,14 @@ pytest --live  # also checks the real TCGdex still behaves as the code expects
   The app reads `X-Real-IP`, which Railway's edge sets, and locks a username and
   address pair, so a stranger guessing passwords can't lock you out
   ([`cards/security.py`](cards/security.py)).
+- **Spending 100 credits a day.** A graded price lookup costs 2, so one happens
+  only when someone taps the button, its answer is reused for a week (including
+  "nothing found"), one answer serves every variant sharing a TCGplayer product,
+  and demo accounts never cause one ([`cards/graded.py`](cards/graded.py)).
+- **The right printing's price.** The price API's main figures cover one printing
+  of a card, often 1st Edition on older cards. Reading them for an unlimited holo
+  would overstate it several times over, so the printing is checked first
+  ([`cards/pricetracker.py`](cards/pricetracker.py)).
 - **Latest price query.** Prices are kept as one snapshot per card, variant and
   day. The collection page picks the newest for every row with a subquery inside
   a single query, served by the unique index on those three columns, and sorting,

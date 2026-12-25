@@ -1,0 +1,28 @@
+{# What "Show graded prices" puts under its button: a problem, or each #}
+{# company's price at the card's grade and the next one down. #}
+{% if problem %}
+  <p><mark>{{ problem }}</mark></p>
+{% else %}
+  <p>Graded prices for the {{ item.get_variant_display }} printing:</p>
+  <ul>
+    {% for entry in companies %}
+      {% for row in entry.rows %}
+        <li>
+          {{ entry.company }} {{ row.grade }}:
+          {% if row.price %}
+            <strong>${{ row.price.price_usd|floatformat:"2g" }}</strong>
+            <small>
+              from {{ row.price.sales }} sale{{ row.price.sales|pluralize }}, as of {{ row.date|date:"M j, Y" }}{% if row.price.sales < 3 %}. Fewer than 3 sales, so don't rely on it{% endif %}
+            </small>
+          {% else %}
+            no sales found
+          {% endif %}
+        </li>
+      {% endfor %}
+      {% if not entry.rows %}
+        <li>{{ entry.company }}: the centering is below the lowest grade checked here.</li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+  <p><small>Sales from eBay and Fanatics Collect, by way of Pokémon Price Tracker.</small></p>
+{% endif %}

@@ -45,6 +45,10 @@ def env_list(name):
     return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
 
 
+# Pokémon Price Tracker, for graded prices. Unlike the two above it may be left
+# empty: the app then says graded prices aren't set up.
+PRICE_TRACKER_API_KEY = os.environ.get('PRICE_TRACKER_API_KEY', '').strip()
+
 # For example "localhost,127.0.0.1"
 ALLOWED_HOSTS = env_list('ALLOWED_HOSTS')
 # Full origins, for example "https://slabworthy.example"
@@ -194,7 +198,8 @@ AXES_LOCKOUT_TEMPLATE = 'registration/locked_out.html'
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Dates are shown, and prices dated, by this clock.
+TIME_ZONE = 'America/New_York'
 
 USE_I18N = True
 

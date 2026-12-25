@@ -77,7 +77,7 @@ class FakeTCGdex:
 
 def pytest_addoption(parser):
     parser.addoption(
-        "--live", action="store_true", help="also run tests against the real TCGdex"
+        "--live", action="store_true", help="also run tests against the real APIs"
     )
 
 
@@ -95,9 +95,12 @@ def no_network(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def test_friendly_settings(settings):
+def test_friendly_settings(request, settings):
     """Tests use plain HTTP, whatever DEBUG is where they run."""
     settings.SECURE_SSL_REDIRECT = False
+    # A laptop's .env may hold a real key. Only a live test gets to see it.
+    if not request.node.get_closest_marker("live"):
+        settings.PRICE_TRACKER_API_KEY = ""
     # The real storage needs collectstatic to have run (admin pages use it).
     settings.STORAGES = settings.STORAGES | {
         "staticfiles": {

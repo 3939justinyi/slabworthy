@@ -42,6 +42,10 @@ This is a portfolio project and the owner needs to be able to explain every file
   `python manage.py load_sample_collection`
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it)
+- `cards/pricetracker.py`: the only code that calls Pokémon Price Tracker, for
+  graded prices. A lookup costs 2 of 100 credits a day
+- `cards/graded.py`: decides when a graded price lookup is worth making. Saved
+  prices are reused for 7 days, and demo accounts never cause one
 - `cards/centering.py`: measures border widths from the bytes of one photo.
   It has to be told if the photo shows a back (`side="back"`).
   No models or Django. `python manage.py check_centering PHOTO...`, with
@@ -83,7 +87,8 @@ Built from the `Dockerfile`. Two settings live in the Railway dashboard, because
 - Pre-deploy command: `python manage.py migrate --noinput`
 - Healthcheck path: `/healthz/`
 
-Variables to set: `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`).
+Variables to set: `SECRET_KEY`, `DATABASE_URL` (`${{Postgres.DATABASE_URL}}`),
+and `PRICE_TRACKER_API_KEY` for graded prices (the app runs without it).
 Railway provides `PORT` and `RAILWAY_PUBLIC_DOMAIN`.
 
 ## Commands
@@ -93,6 +98,6 @@ Railway provides `PORT` and `RAILWAY_PUBLIC_DOMAIN`.
     python manage.py migrate
     python manage.py runserver
     pytest
-    pytest --live                 # also check the real TCGdex
+    pytest --live                 # also check the real APIs; costs 2 price credits
     docker build -t slabworthy .
     docker run --rm -p 8000:8000 --env-file .env slabworthy

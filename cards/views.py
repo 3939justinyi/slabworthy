@@ -15,9 +15,17 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 from django.views.generic import CreateView
 
-from . import grading, photo_check, photo_rules, queries, tcgdex
+from . import (
+    graded,
+    grading,
+    photo_check,
+    photo_rules,
+    pricetracker,
+    queries,
+    tcgdex,
+)
 from .collection import add_to_collection, save_centering, save_label, update_item
-from .demo import TooManyDemos, create_demo_account
+from .demo import TooManyDemos, create_demo_account, is_demo
 from .forms import (
     AddCardForm,
     CollectionFilterForm,
@@ -247,7 +255,52 @@ def _grades(item, sides, standards):
     ceilings = grading.centering_ceilings(
         sides["front"], sides["back"], item.card.supertype, standards
     )
-    return {"ceilings": ceilings}
+    return {"ceilings": ceilings, "priced": pricetracker.is_set_up()}
+
+
+@login_required
+@require_POST  # a lookup costs credits, so a link alone mustn't start one
+def graded_prices(request, pk):
+    """One check's graded prices, looked up only if none are saved and fresh.
+
+    Problems are still a 200, because HTMX doesn't display error responses.
+    """
+    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    visit = _visit(request)
+    if visit is None:
+        return HttpResponseBadRequest("Reload the page and try again.")
+    check = queries.centering_check(item, visit)
+    sides = {
+        name: queries.saved_centering(check, name) for name in CenteringCheck.SIDES
+    }
+    standards = queries.centering_standards()
+    grades = _grades(item, sides, standards)
+    if not grades or "ceilings" not in grades:
+        raise Http404("That check doesn't have both sides.")
+
+    context = {"item": item}
+    try:
+        context["companies"] = graded.price_rows(
+            item,
+            grades["ceilings"],
+            standards,
+            may_look_up=not is_demo(request.user),
+        )
+    except pricetracker.NotSetUp:
+        context["problem"] = "Graded prices aren't set up."
+    except graded.NoDemoLookups:
+        context["problem"] = (
+            "The demo doesn't look up graded prices. Sign up to see them."
+        )
+    except pricetracker.OutOfCredits:
+        context["problem"] = (
+            "Today's graded price lookups are used up. Try again tomorrow."
+        )
+    except (pricetracker.PriceTrackerError, tcgdex.TCGdexError):
+        context["problem"] = (
+            "Couldn't get graded prices just now. Try again in a minute."
+        )
+    return render(request, "cards/_graded_prices.html", context)
 
 
 def _visit(request):

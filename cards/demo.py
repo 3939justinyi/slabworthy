@@ -139,7 +139,11 @@ def create_demo_account(ip_address):
     return user
 
 
+def is_demo(user):
+    return user.get_username().startswith(DEMO_PREFIX)
+
+
 def demo_flag(request):
     """Context processor: gives every template an is_demo variable."""
     user = getattr(request, "user", None)
-    return {"is_demo": bool(user and user.get_username().startswith(DEMO_PREFIX))}
+    return {"is_demo": bool(user and is_demo(user))}
