@@ -250,6 +250,24 @@ def test_nothing_is_saved_if_a_service_cannot_be_reached(made_up):
     assert not list(made_up.evaluation.glob("results_*"))
 
 
+@pytest.mark.parametrize(
+    "status, kind",
+    [(401, "authentication_error"), (403, "permission_error"), (404, "not_found_error")],
+)
+def test_nothing_is_saved_or_shown_if_claude_turns_the_run_away(made_up, status, kind):
+    made_up.add_night()
+    made_up.claude.status = status
+    made_up.claude.error_body = {"type": kind, "message": "no"}
+    out = io.StringIO()
+
+    with pytest.raises(CommandError, match="isn't set up correctly"):
+        call_command("evaluation_report", held_back=True, stdout=out)
+
+    assert out.getvalue() == ""
+    assert not made_up.report.exists()
+    assert not list(made_up.evaluation.glob("results_*"))
+
+
 def test_the_error_range_covers_90_percent_of_the_errors():
     assert command.error_range([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) == 9
     assert command.error_range([0.5] * 8 + [2.0, 3.0]) == 2.0

@@ -504,9 +504,10 @@ a photo that doesn't is turned there. This is checked by eye: no held back photo
 goes through any code before the run.
 
 **It runs once.** The command saves its report to `report_held_back.txt`, and
-running it again only prints that file. If Claude or TCGdex can't be reached, it
-stops before saving or showing anything, and is started again. Everything else
-counts as it comes out, including refused photos and wrong names.
+running it again only prints that file. If Claude or TCGdex can't be reached, or
+Claude turns the request away (a bad key, no permission, a missing model or the
+spending limit), it stops before saving or showing anything, and is started again.
+Everything else counts as it comes out, including refused photos and wrong names.
 
 **Nothing is changed afterwards to improve the numbers.** Not the check, the
 naming, the grade limits, the measurements, the photos, the split or the way

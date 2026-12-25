@@ -144,6 +144,20 @@ def test_a_spending_limit_stops_the_run(evaluate, fake_claude):
         evaluate()
 
 
+@pytest.mark.parametrize(
+    "status, kind",
+    [(401, "authentication_error"), (403, "permission_error"), (404, "not_found_error")],
+)
+def test_being_turned_away_stops_the_run(evaluate, fake_claude, status, kind):
+    fake_claude.status = status
+    fake_claude.error_body = {"type": kind, "message": "no"}
+
+    with pytest.raises(CommandError, match="isn't set up correctly"):
+        evaluate()
+
+    assert not list(evaluate.folder.glob("results_*"))
+
+
 def test_it_stops_without_a_key(evaluate, settings):
     settings.CARD_ID_API_KEY = ""
 

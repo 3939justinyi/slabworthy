@@ -175,7 +175,9 @@ def error(kind, message="nope", code=None):
         ),
         (402, error("billing_error"), claude.SpendLimitReached),
         (400, error("invalid_request_error"), claude.CardReaderError),
-        (401, error("authentication_error"), claude.CardReaderError),
+        (401, error("authentication_error"), claude.AccessDenied),
+        (403, error("permission_error"), claude.AccessDenied),
+        (404, error("not_found_error"), claude.AccessDenied),
     ],
 )
 def test_failed_replies_become_clear_errors(fake_claude, status, body, expected):

@@ -138,6 +138,12 @@ class Refused(CardReaderError):
     message = "The card reader wouldn't read this photo."
 
 
+class AccessDenied(CardReaderError):
+    """A bad key, no permission or a missing model: every photo would fail."""
+
+    message = "The card reader isn't set up correctly, so it can't read photos."
+
+
 class SpendLimitReached(CardReaderError):
     message = "The card reader has reached its spending limit. Try again later."
 
@@ -245,6 +251,8 @@ def _our_error(error):
         or "credit balance is too low" in message
     ):
         return SpendLimitReached()
+    if error.status_code in (401, 403, 404):
+        return AccessDenied()
     if error.status_code == 504:
         return TimedOut()
     if error.status_code == 429 or error.status_code >= 500:

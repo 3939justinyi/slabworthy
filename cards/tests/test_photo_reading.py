@@ -224,6 +224,7 @@ def test_tcgdex_being_down_keeps_what_was_read(client, user, fake_claude, tcgdex
         claude.TimedOut,
         claude.Busy,
         claude.Refused,
+        claude.AccessDenied,
         claude.SpendLimitReached,
         claude.CardReaderError,
     ],
@@ -238,7 +239,7 @@ def test_every_reading_error_is_shown(client, user, fake_claude, monkeypatch, er
 
 
 def test_every_reading_error_has_been_listed_above():
-    assert len(claude.CardReaderError.__subclasses__()) == 6
+    assert len(claude.CardReaderError.__subclasses__()) == 7
 
 
 def test_an_upload_without_a_key_says_so_and_records_nothing(client, user):

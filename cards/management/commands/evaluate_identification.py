@@ -77,7 +77,7 @@ def run(outcome, photo_bytes, model):
         outcome.reading = read.reading
         outcome.cost = read.cost(model)
         outcome.matches = [card["id"] for card in find_with_retries(read.reading)]
-    except (claude.NotSetUp, claude.SpendLimitReached) as error:
+    except (claude.NotSetUp, claude.AccessDenied, claude.SpendLimitReached) as error:
         raise CommandError(str(error))  # every other card would fail too
     except claude.CardReaderError as error:
         outcome.problem = str(error)
