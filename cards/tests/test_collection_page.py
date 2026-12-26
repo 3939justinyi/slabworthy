@@ -250,7 +250,8 @@ def test_the_binders_later_pages(client, twenty):
     page = last.content.decode()
     assert 'disabled aria-label="Next page"' in page
     assert "?sort=price_high&amp;page=2" in page
-    assert page.count('class="pocket empty"') == 7  # the pager stays put
+    # The pager stays put, and each empty pocket has the shape of a card.
+    assert page.count('class="pocket empty"><span class="no-image">') == 7
 
 
 @pytest.mark.parametrize("number, expected", [("99", "Page 3 of 3"), ("x", "Page 1 of 3")])
@@ -388,7 +389,11 @@ def test_the_value_bar_splits_the_total(client, user):
         "Charizard is 40 percent of the value, Pikachu 30, Lugia 20, "
         "and 3 more entries 10" in page
     )
-    assert "3 more entries</span>" in page
+    # The third name and the last label share a box as wide as both their parts.
+    box = page[page.index('class="last-two"') :]
+    assert box.startswith('class="last-two" style="flex-grow: calc(20.0 + 10.0)">')
+    assert '<span class="name">Lugia</span>' in box
+    assert '<span class="more">3 more entries</span>' in box
     # It's about the whole collection, whatever the search shows.
     assert client.get(URL, {"search": "mew"}).context["value_bar"] == bar
 

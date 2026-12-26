@@ -17,7 +17,7 @@
     <div class="pockets">
       {% for item in page %}{% include "cards/_pocket.html" %}{% endfor %}
       {% for empty in empty_pockets %}
-        <div class="pocket-card" aria-hidden="true"><span class="pocket empty"></span><span class="caption">&nbsp;<br>&nbsp;</span></div>
+        <div class="pocket-card" aria-hidden="true"><span class="pocket empty"><span class="no-image"></span></span><span class="caption">&nbsp;<br>&nbsp;</span></div>
       {% endfor %}
     </div>
   {% endif %}

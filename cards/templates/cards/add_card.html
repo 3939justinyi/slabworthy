@@ -2,6 +2,9 @@
 
 {% block title %}Add Card{% endblock %}
 
+{# Switching reloads the page, which would clear the matches for a photo. #}
+{% block mode_button %}{% endblock %}
+
 {% block content %}
   <h1>Add Card</h1>
   {% if can_read_photos %}

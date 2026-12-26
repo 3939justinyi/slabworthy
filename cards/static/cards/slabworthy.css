@@ -454,14 +454,17 @@ input[type=file]:valid ~ .upload-failed { display: block; }
 .value-bar span:nth-child(3) { background: var(--value-3); }
 .value-bar span:nth-child(4) { background: var(--value-rest); }
 .value-names { margin-top: 6px; color: var(--soft); font-size: 0.87rem; line-height: 1.3; }
-.value-names span {
+.value-names .name, .last-two {
   flex-basis: 0;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.value-names span:last-child { min-width: max-content; text-align: right; }
+.value-names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The box for the last two parts. Its basis is the gap between them in the bar.
+   The name in it has no width of its own, so it takes what the label leaves, and
+   the box never gets narrower than the label. */
+.last-two { display: flex; gap: 8px; flex-basis: 3px; min-width: max-content; }
+.last-two .name { flex: 1 1 0; width: 0; }
+.last-two .more { white-space: nowrap; }
 .price-note { margin: 8px 0 0; color: var(--soft); font-size: 0.87rem; }
 
 /* Search, the tabs and the sort control. */
@@ -611,7 +614,6 @@ details.sorting summary:focus-visible { outline: 2px solid var(--good); }
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   line-height: 1.35;
-  white-space: nowrap;
   transform: rotate(-3deg);
 }
 .sticker.copies { top: -6px; right: -3px; bottom: auto; left: auto; transform: rotate(3deg); }
@@ -690,4 +692,6 @@ a.turn:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
 @media (max-width: 359px) {
   .tabs label { padding: 0 12px; }
   .tabs svg { display: none; }
+  /* A four-figure price stays inside its pocket. */
+  .sticker { left: 1px; padding-inline: 5px; font-size: 0.8rem; }
 }

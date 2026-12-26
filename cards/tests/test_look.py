@@ -69,6 +69,30 @@ def test_the_check_page_has_no_button(client, django_user_model):
     assert MODE in client.get(reverse("item", args=[item.pk])).content.decode()
 
 
+def test_add_card_has_no_button(client, django_user_model):
+    # Pressing it reloads the page, which would clear a photo's matches.
+    client.force_login(django_user_model.objects.create_user(username="ash"))
+
+    assert MODE not in client.get(reverse("add_card_search")).content.decode()
+
+
+def declared(selector):
+    """What the stylesheet's rule that begins with this selector declares."""
+    css = CSS.read_text()
+    return re.search(rf"^{re.escape(selector)} \{{([^}}]*)\}}", css, re.MULTILINE)[1]
+
+
+def test_a_sticker_may_take_a_second_line():
+    assert "nowrap" not in declared(".sticker")
+
+
+def test_the_third_name_is_cut_only_by_the_label():
+    # No width of its own, so it takes what's left beside a label that's whole.
+    assert "width: 0" in declared(".last-two .name")
+    assert "min-width: max-content" in declared(".last-two")
+    assert "nowrap" in declared(".last-two .more")
+
+
 def test_the_bar_links_are_only_for_someone_logged_in(client, django_user_model):
     assert 'class="site-nav"' not in client.get("/").content.decode()
 

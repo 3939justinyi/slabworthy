@@ -4,7 +4,17 @@
   {% for part in value_bar.top %}<span style="flex-grow: {{ part.percent }}"></span>{% endfor %}
   <span style="flex-grow: {{ value_bar.others_percent }}"></span>
 </div>
+{# The third name and the last label share a box as wide as their two parts of #}
+{# the bar, so the name can use the room beside it. #}
 <div class="value-names" aria-hidden="true">
-  {% for part in value_bar.top %}<span style="flex-grow: {{ part.percent }}">{{ part.name }}</span>{% endfor %}
-  <span style="flex-grow: {{ value_bar.others_percent }}">{{ value_bar.others }} more entr{{ value_bar.others|pluralize:"y,ies" }}</span>
+  {% for part in value_bar.top %}
+    {% if not forloop.last %}
+      <span class="name" style="flex-grow: {{ part.percent }}">{{ part.name }}</span>
+    {% else %}
+      <span class="last-two" style="flex-grow: calc({{ part.percent }} + {{ value_bar.others_percent }})">
+        <span class="name">{{ part.name }}</span>
+        <span class="more">{{ value_bar.others }} more entr{{ value_bar.others|pluralize:"y,ies" }}</span>
+      </span>
+    {% endif %}
+  {% endfor %}
 </div>

@@ -1,0 +1,30 @@
+<!doctype html>
+{# The Server Error page. It has to work with the database down, so it stands #}
+{# alone: no base.html, and nothing that reads the session or runs a query. #}
+{# It gets no context, so it follows the phone's light or dark setting. #}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Something went wrong · Slabworthy</title>
+  {% include "_stylesheets.html" %}
+</head>
+<body>
+  <header class="container site-header">
+    <a class="brand" href="{% url 'home' %}">Slabworthy</a>
+  </header>
+
+  <main class="container">
+    <h1>Something went wrong</h1>
+    <article>
+      <p>The problem is on our end. Please try again in a minute.</p>
+      <a role="button" href="{% url 'home' %}">Go to the home page</a>
+    </article>
+  </main>
+
+  <footer class="container">
+    <hr>
+    <small>Slabworthy isn't affiliated with The Pokémon Company, PSA, Beckett or TAG.</small>
+  </footer>
+</body>
+</html>

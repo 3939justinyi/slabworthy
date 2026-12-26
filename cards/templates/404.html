@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found{% endblock %}
+
+{% block content %}
+  <h1>Page not found</h1>
+  <article>
+    <p>There's nothing at this address. The link may be old, or mistyped.</p>
+    <a role="button" href="{% url 'home' %}">{% if user.is_authenticated %}Go to My Collection{% else %}Go to the home page{% endif %}</a>
+  </article>
+{% endblock %}

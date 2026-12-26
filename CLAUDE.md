@@ -47,15 +47,23 @@ This is a portfolio project and the owner needs to be able to explain every file
   is the same links moved by CSS. There's no Guide link until that page exists.
   Icons are in `templates/icons/` as `.html`, because `test_pictures.py` refuses
   `.svg` files
+- `templates/404.html` and `500.html`: our Not Found and Server Error pages,
+  shown when `DEBUG` is off. `500.html` has to work with the database down, so it
+  stands alone: no `base.html`, session or query, and no context, so it follows
+  the phone's light or dark setting. It shares `_stylesheets.html` with
+  `base.html`, where Pico's and the font's versions are pinned
 - `cards/look.py`: light or dark mode, and My Collection's view, each in a
   cookie. Until the header's button is used the page follows the phone: both
-  buttons are sent and CSS shows one. The check page has no button, because
-  reloading would clear the photos
+  buttons are sent and CSS shows one. The check page and Add Card have no
+  button, because reloading would clear the photos or a photo's matches
 - My Collection: the total, a bar for the three entries worth the most (only
   with four or more priced), then the cards as a Binder (nine pockets a page,
   the default) or a List (all on one page). The search form holds the view, sort
   and filters, so they're all in the URL; the page number isn't in it, so any
-  change goes back to page 1. HTMX only honors the first trigger named for an
+  change goes back to page 1. Empty pockets on the last page are card-shaped, so
+  pages are about the same height. The third name under the value bar shares a
+  box with "more entries", and is cut only when it would run into it. A price
+  sticker's "each" drops to a second line when it doesn't fit. HTMX only honors the first trigger named for an
   event, so `hx-trigger` has one per event. A quantity shows only above 1, and a
   card's price date only when it's older than the one at the top
 - `cards/queries.py`: every read of a user's collection
