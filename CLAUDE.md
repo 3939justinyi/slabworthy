@@ -63,9 +63,18 @@ This is a portfolio project and the owner needs to be able to explain every file
   change goes back to page 1. Empty pockets on the last page are card-shaped, so
   pages are about the same height. The third name under the value bar shares a
   box with "more entries", and is cut only when it would run into it. A price
-  sticker's "each" drops to a second line when it doesn't fit. HTMX only honors the first trigger named for an
-  event, so `hx-trigger` has one per event. A quantity shows only above 1, and a
-  card's price date only when it's older than the one at the top
+  sticker's "each" drops to a second line when it doesn't fit. HTMX only honors
+  the first trigger named for an event, so `hx-trigger` has one per event. A
+  quantity shows only above 1, and a card's price date only when it's older than
+  the one at the top
+- A card worth grading has a note in both views, and in the binder a mint edge
+  and the note in place of its set. `graded.add_grading_notes` judges each shown
+  entry by its newest check with both sides and the graded prices saved for that
+  card and variant, with the same code and default numbers as the card's page,
+  and goes by the company that page lists first. Only "Worth it" and "Only if it
+  gets" make a note. No note when the graded prices are over 30 days old, and
+  opening the collection never looks anything up. It takes four queries however
+  many entries there are
 - `cards/queries.py`: every read of a user's collection
 - `cards/collection.py`: every change to a user's collection
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
@@ -90,9 +99,11 @@ This is a portfolio project and the owner needs to be able to explain every file
   `httpx2` library under `anthropic`, and empties the API keys)
 - `cards/pricetracker.py`: the only code that calls Pokémon Price Tracker, for
   graded prices. A lookup costs 2 of 100 credits a day
-- `cards/graded.py`: decides when a graded price lookup is worth making. Saved
-  prices are reused for 7 days. Demo accounts never cause one, and see saved
-  prices of any age
+- `cards/graded.py`: the grading answers, for a card's page (`estimate`) and for
+  My Collection's notes (`add_grading_notes`), judged by one function. It also
+  decides when a graded price lookup is worth making: saved prices are reused for
+  7 days. Demo accounts never cause one, and their card pages show saved prices
+  of any age
 - `cards/worth.py`: the rules for whether grading is worth it. No database or
   network code
 - `cards/claude.py`: the only code that calls Claude. It reads what's printed on

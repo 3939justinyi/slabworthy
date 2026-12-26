@@ -1,7 +1,8 @@
 {# One entry in the binder: the card in its pocket, its price on a sticker. #}
-{# The whole pocket is one link. Needs item and newest_price_date. #}
+{# The whole pocket is one link. Needs item and newest_price_date. A card worth #}
+{# grading has a note in place of its set, and a mint edge. #}
 <a class="pocket-card" href="{% url 'item' item.pk %}?next={{ request.get_full_path|urlencode:'' }}">
-  <span class="pocket">
+  <span class="pocket{% if item.grading_note %} worth{% endif %}">
     {% if item.card.image_url %}
       <img src="{{ item.card.image_url }}/low.webp" alt="" width="245" height="337" loading="lazy">
     {% else %}
@@ -14,7 +15,11 @@
   </span>
   <span class="caption">
     <strong>{{ item.card.name }}</strong>
-    <span class="set-line"><span>{{ item.card.set_name }}</span> {{ item.card.number }}</span>
+    {% if item.grading_note %}
+      <span class="grading-note">{% if item.grading_note.only_as %}Only as a {{ item.grading_note.company }} {{ item.grading_note.only_as }}{% else %}Worth grading{% endif %}</span>
+    {% else %}
+      <span class="set-line"><span>{{ item.card.set_name }}</span> {{ item.card.number }}</span>
+    {% endif %}
     {% if item.price_date and item.price_date < newest_price_date %}
       <span>as of {{ item.price_date|date:"M j, Y" }}</span>
     {% endif %}

@@ -1,19 +1,24 @@
-"""The grading answers for one card in a collection, spending as few credits as it can.
+"""The grading answers for cards in a collection, spending as few credits as it can.
 
-Saved graded prices are reused for a week. Only when there are none, or they're
-older, is the card looked up again, by way of TCGdex for its TCGplayer product
-ID. The rules that judge the prices are in cards/worth.py.
+estimate() answers for a card's own page. Saved graded prices are reused for a
+week; only when there are none, or they're older, is the card looked up again, by
+way of TCGdex for its TCGplayer product ID. add_grading_notes() marks the cards worth
+grading in My Collection from what's already saved, and never looks anything up.
+Both judge with _verdicts, so they can't disagree, and the rules are in
+cards/worth.py.
 """
 
+from dataclasses import dataclass
 from datetime import timedelta
 
 from django.utils import timezone
 
-from . import pricetracker, queries, tcgdex, worth
+from . import grading, pricetracker, queries, tcgdex, worth
 from .collection import save_graded_prices, save_price
-from .models import CollectionItem
+from .models import CenteringCheck, CollectionItem
 
 REUSE_FOR = timedelta(days=7)
+NOTE_PRICES_FOR = timedelta(days=30)  # older graded prices earn no note
 
 
 class NoDemoLookups(Exception):
@@ -27,18 +32,7 @@ def estimate(item, ceilings, standards, order, *, may_look_up):
     worth.Order. Changing the order costs nothing: the saved prices are reused.
     Raises NoDemoLookups, or what pricetracker and tcgdex raise.
     """
-    wanted = {}
-    for ceiling in ceilings:
-        ladder = sorted(
-            (s.grade for s in standards if s.company == ceiling.company),
-            reverse=True,
-        )
-        # The card's grade and the next one down, if it reaches any.
-        wanted[ceiling.company] = (
-            []
-            if ceiling.grade is None
-            else [grade for grade in ladder if grade <= ceiling.grade][:2]
-        )
+    wanted = _wanted_grades(ceilings, standards)
     if not any(wanted.values()):
         date, prices = None, {}  # nothing to price, so nothing to look up
     else:
@@ -46,19 +40,106 @@ def estimate(item, ceilings, standards, order, *, may_look_up):
         prices = queries.graded_prices(item.card, item.variant, date)
     # Read after the lookup, which saves today's raw price.
     raw = queries.latest_price(item.card, item.variant)
+    verdicts = _verdicts(
+        item,
+        wanted,
+        prices,
+        raw_price=raw.price_usd if raw else None,
+        fees=queries.grading_fees(),
+        order=order,
+    )
+    return {"verdicts": verdicts, "graded_date": date, "raw": raw}
+
+
+@dataclass(frozen=True)
+class Note:
+    """What My Collection says about a card worth grading."""
+
+    company: str
+    only_as: str = ""  # such as "10", when only that grade makes it worth it
+
+
+def add_grading_notes(items):
+    """Set .grading_note on each item: a Note, or None for nothing to say.
+
+    items come from queries.collection_items. An item is judged by its newest
+    check with both sides and the graded prices saved for its card and variant,
+    with the numbers the card's page starts with. The number of queries is the
+    same however many items there are.
+    """
+    for item in items:
+        item.grading_note = None
+    checks = queries.newest_full_checks(items)
+    if not checks:
+        return
+    checked = [item for item in items if item.pk in checks]
+    since = timezone.localdate() - NOTE_PRICES_FOR
+    saved = queries.graded_prices_since(checked, since)
+    standards = queries.centering_standards()
     fees = queries.grading_fees()
-    verdicts = [
-        worth.judge(
-            company,
-            tuple(_graded(grade, prices.get((company, grade))) for grade in grades),
-            raw_price=raw.price_usd if raw else None,
-            near_mint=item.condition == CollectionItem.Condition.NEAR_MINT,
-            fees=fees,
-            order=order,
+    for item in checked:
+        prices = saved.get((item.card_id, item.variant))
+        if not prices:
+            continue
+        front, back = (
+            queries.saved_centering(checks[item.pk], side)
+            for side in CenteringCheck.SIDES
         )
-        for company, grades in wanted.items()
-    ]
-    return {"verdicts": worth.best_first(verdicts), "graded_date": date, "raw": raw}
+        ceilings = grading.centering_ceilings(
+            front, back, item.card.supertype, standards
+        )
+        verdicts = _verdicts(
+            item,
+            _wanted_grades(ceilings, standards),
+            prices,
+            raw_price=item.price,
+            fees=fees,
+            order=worth.Order(),
+        )
+        item.grading_note = _note(verdicts[0])  # the company the card's page lists first
+
+
+def _note(verdict):
+    """A Note for an encouraging answer, or None for any other."""
+    if verdict.answer == worth.WORTH_IT:
+        return Note(verdict.company)
+    if verdict.answer.startswith(worth.ONLY_IF):
+        allowed = verdict.grades[0].grade
+        return Note(verdict.company, f"{allowed.normalize():f}")
+    return None
+
+
+def _wanted_grades(ceilings, standards):
+    """{company: the grades to price}: the card's own and the next one down."""
+    wanted = {}
+    for ceiling in ceilings:
+        ladder = sorted(
+            (s.grade for s in standards if s.company == ceiling.company),
+            reverse=True,
+        )
+        wanted[ceiling.company] = (
+            []
+            if ceiling.grade is None
+            else [grade for grade in ladder if grade <= ceiling.grade][:2]
+        )
+    return wanted
+
+
+def _verdicts(item, wanted, prices, *, raw_price, fees, order):
+    """Each company's Verdict on one item, in the order the pages list them."""
+    return worth.best_first(
+        [
+            worth.judge(
+                company,
+                tuple(_graded(grade, prices.get((company, grade))) for grade in grades),
+                raw_price=raw_price,
+                near_mint=item.condition == CollectionItem.Condition.NEAR_MINT,
+                fees=fees,
+                order=order,
+            )
+            for company, grades in wanted.items()
+        ]
+    )
 
 
 def _graded(grade, saved):

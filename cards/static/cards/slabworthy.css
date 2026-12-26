@@ -624,6 +624,11 @@ details.sorting summary:focus-visible { outline: 2px solid var(--good); }
 .caption .set-line { display: flex; gap: 0.25em; }
 .set-line span { overflow: hidden; text-overflow: ellipsis; }
 
+/* A card worth grading: a note under its name, and a mint edge on its pocket. */
+.grading-note { display: block; color: var(--good); font-weight: 700; }
+.caption .grading-note { overflow: visible; white-space: normal; }
+.pocket-card .pocket.worth { border-color: var(--mint); box-shadow: 0 0 0 1px var(--mint); }
+
 .card-list { display: flex; flex-direction: column; }
 .list-row {
   display: grid;

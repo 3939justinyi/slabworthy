@@ -8,6 +8,7 @@ from django.utils.http import urlencode
 
 from cards.models import CollectionItem, PriceSnapshot
 
+from .test_grading import borders, saved_check
 from .test_queries import TODAY, add
 
 URL = reverse("my_collection")
@@ -164,10 +165,12 @@ def test_query_count_does_not_grow_with_the_collection(
     client, user, django_assert_max_num_queries
 ):
     for n in range(15):
-        add(user, f"Card {n}", price="1.00")
+        item = add(user, f"Card {n}", price="1.00")
+        saved_check(item, front=borders(), back=borders())
 
-    # Session, user, types, the page's two, total and summary, however many rows.
-    with django_assert_max_num_queries(8):
+    # Session, user, types, the page's two, total and summary, then four for the
+    # notes: checks, graded prices, limits and fees. However many rows.
+    with django_assert_max_num_queries(12):
         client.get(URL)
 
 

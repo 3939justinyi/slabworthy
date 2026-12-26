@@ -146,6 +146,8 @@ def my_collection(request):
         # Empty pockets keep the pager still on a last page that isn't full.
         if page.paginator.num_pages > 1:
             context["empty_pockets"] = range(POCKETS_A_PAGE - len(page))
+    # Marks the cards worth grading, only among those being shown.
+    graded.add_grading_notes(page if view == "binder" else items)
     context |= queries.collection_summary(request.user)
 
     if request.headers.get("HX-Request"):

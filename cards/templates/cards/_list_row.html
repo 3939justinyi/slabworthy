@@ -10,6 +10,9 @@
   <span>
     <strong>{{ item.card.name }}{% if item.quantity > 1 %} <span class="copies"><span class="for-screen-readers">Quantity </span>×{{ item.quantity }}</span>{% endif %}</strong>
     {{ item.card.set_name }} {{ item.card.number }}, {% if item.variant == "firstEdition" or item.variant == "wPromo" %}{{ item.get_variant_display }}{% else %}{{ item.get_variant_display|lower }}{% endif %}
+    {% if item.grading_note %}
+      <span class="grading-note">{% if item.grading_note.only_as %}Only worth it as a {{ item.grading_note.company }} {{ item.grading_note.only_as }}{% else %}Worth grading at {{ item.grading_note.company }}{% endif %}</span>
+    {% endif %}
   </span>
   <span class="list-price">
     <strong>{% if item.price is None %}No price{% else %}${{ item.price|floatformat:"2g" }}{% if item.quantity > 1 %} <small>each</small>{% endif %}{% endif %}</strong>

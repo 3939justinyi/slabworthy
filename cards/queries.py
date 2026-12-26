@@ -246,6 +246,42 @@ def graded_prices(card, variant, date):
     return {(price.company, price.grade): price for price in found}
 
 
+def newest_full_checks(items):
+    """{item ID: its newest check with both sides measured}, for items that have one.
+
+    items must come from user_items.
+    """
+    found = CenteringCheck.objects.filter(
+        item__in=[item.pk for item in items],
+        front_left__isnull=False,
+        back_left__isnull=False,
+    )
+    newest = {}
+    for check in found.order_by("-checked_at", "-pk"):
+        newest.setdefault(check.item_id, check)
+    return newest
+
+
+def graded_prices_since(items, date):
+    """{(card ID, variant): {(company, grade): GradedPrice}} for the items' cards.
+
+    Only each variant's last lookup counts, and only if it was on or after date.
+    """
+    lookup = GradedPriceLookup.objects.filter(
+        card=OuterRef("card"), variant=OuterRef("variant")
+    )
+    found = GradedPrice.objects.filter(
+        card__in=[item.card_id for item in items],
+        date__gte=date,
+        date=Subquery(lookup.values("date")[:1]),
+    )
+    saved = {}
+    for price in found:
+        by_grade = saved.setdefault((price.card_id, price.variant), {})
+        by_grade[price.company, price.grade] = price
+    return saved
+
+
 def latest_price(card, variant):
     """The newest raw PriceSnapshot of a variant, or None."""
     return PriceSnapshot.objects.filter(card=card, variant=variant).first()

@@ -189,6 +189,20 @@ def test_the_three_cards_give_three_different_answers(client, three_cards):
     }
 
 
+def test_the_demos_collection_marks_two_of_the_three(client, three_cards):
+    load()
+    start_demo(client)
+
+    response = client.get(reverse("my_collection"), {"view": "list"})
+
+    marked = {
+        item.card.name: (item.grading_note.company, item.grading_note.only_as)
+        for item in response.context["items"]
+        if item.grading_note
+    }
+    assert marked == {"Rayquaza ex": ("PSA", ""), "Pikachu ex": ("PSA", "10")}
+
+
 def test_a_demo_sees_old_saved_prices_and_never_looks_up(
     client, three_cards, fake_tcgdex, settings
 ):
