@@ -4,6 +4,8 @@ import uuid
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import strip_tags
 
@@ -12,6 +14,7 @@ from cards.collection import save_real_grade
 from cards.models import CenteringCheck
 
 from .test_centering_page import card_photo, upload
+from .test_collection_notes import WORTH_IT, save_prices
 from .test_grading import borders, saved_check
 from .test_pricetracker import tracker  # noqa: F401 (a fixture)
 from .test_queries import add
@@ -205,3 +208,84 @@ def test_the_label_can_still_be_changed(client, item):
 
     check.refresh_from_db()
     assert check.label == "blue sleeve"
+
+
+# The notes.
+
+
+def worth_grading(item):
+    """An entry that would be noted "Worth grading": a check and saved prices."""
+    check = checked(item, None)
+    save_prices(item, WORTH_IT)
+    return check
+
+
+def collection(client, view):
+    page = client.get(reverse("my_collection"), {"view": view}).content.decode()
+    return " ".join(page.split())
+
+
+@pytest.mark.parametrize("view", ["list", "binder"])
+def test_the_collection_says_graded_instead_of_worth_grading(client, item, view):
+    check = worth_grading(item)
+    assert "Worth grading" in collection(client, view)
+
+    save_real_grade(check, "PSA", Decimal(9))
+    page = collection(client, view)
+
+    assert '<span class="graded-note">Graded PSA 9</span>' in page
+    assert "Worth grading" not in page and "pocket worth" not in page
+
+
+def test_below_the_lowest_grade_reads_that_way(client, item):
+    save_real_grade(checked(item, None), "TAG", None)
+
+    assert "Graded below TAG 8</span>" in collection(client, "binder")
+
+
+def test_the_cards_page_says_graded_and_that_the_price_is_raw(client, item):
+    check = worth_grading(item)
+    page = card_page(client, item)
+    assert "Worth grading at PSA" in page and "raw, as of" not in page
+
+    save_real_grade(check, "PSA", Decimal(9))
+    page = card_page(client, item)
+
+    assert '<a class="graded" href="#answer">Graded PSA 9</a>' in page
+    assert "<p>raw, as of Dec 7, 2026</p>" in page
+    assert "Worth grading" not in page and page.count('id="answer"') == 1
+
+
+def test_only_the_newest_full_check_makes_the_note(client, item):
+    save_prices(item, WORTH_IT)
+    checked(item)  # graded
+    checked(item, None)  # a newer check, not graded
+
+    page = card_page(client, item)
+
+    assert "Worth grading at PSA" in page and "raw, as of" not in page
+    assert "Graded PSA 9</a>" not in page
+    assert "graded-note" not in collection(client, "list")
+
+    checked(item)  # newest of all, and graded
+    saved_check(item, front=borders())  # one side doesn't count
+    assert "Graded PSA 9</a>" in card_page(client, item)
+
+
+def test_the_query_count_is_the_same_however_many_are_graded(client, user):
+    def add_two(name):
+        worth_grading(add(user, f"{name} worth", price="100.00"))
+        checked(add(user, f"{name} graded", price="100.00"))
+
+    def queries_for(view):
+        with CaptureQueriesContext(connection) as captured:
+            client.get(reverse("my_collection"), {"view": view})
+        return len(captured)
+
+    add_two("Abra")
+    client.get(reverse("my_collection"), {"view": "list"})  # sets the session up
+    few = [queries_for("list"), queries_for("binder")]
+    for number in range(6):
+        add_two(f"Card {number}")
+
+    assert [queries_for("list"), queries_for("binder")] == few

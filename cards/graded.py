@@ -94,19 +94,29 @@ class Note:
 
 
 def add_grading_notes(items):
-    """Set .grading_note on each item: a Note, or None for nothing to say.
+    """Set .grading_note on each item: a Note, or None for nothing to say. And
+    .graded_as: such as "Graded PSA 9" if the card has been graded, else "".
 
     items come from queries.collection_items. An item is judged by its newest
     check with both sides, its self check included, and the graded prices saved
-    for its card and variant, with the numbers the card's page starts with. The
-    number of queries is the same however many items there are.
+    for its card and variant, with the numbers the card's page starts with. If
+    that check has a real grade there's nothing to judge. The number of queries
+    doesn't grow with the number of items.
     """
     for item in items:
         item.grading_note = None
+        item.graded_as = ""
     checks = queries.newest_full_checks(items)
-    if not checks:
+    checked = []
+    for item in items:
+        if item.pk not in checks:
+            continue
+        if real := queries.saved_grade(checks[item.pk]):
+            item.graded_as = real.graded_words
+        else:
+            checked.append(item)
+    if not checked:
         return
-    checked = [item for item in items if item.pk in checks]
     since = timezone.localdate() - NOTE_PRICES_FOR
     saved = queries.graded_prices_since(checked, since)
     standards = queries.centering_standards()

@@ -1,4 +1,5 @@
-{# The green note at the top of a card's page, which jumps to the answer it's #}
-{# from. Empty with nothing to say. oob is set when a tap on that page may have #}
-{# changed it, so HTMX swaps it in too. Needs item with .grading_note. #}
-<p class="card-note" id="card-note"{% if oob %} hx-swap-oob="true"{% endif %}>{% if item.grading_note %}<a href="#answer">{% include "cards/_note_words.html" with note=item.grading_note %}</a>{% endif %}</p>
+{# The note at the top of a card's page, which jumps to what it's from: its real #}
+{# grade, or else in green why it's worth grading. Empty with nothing to say. #}
+{# oob is set when a tap on that page may have changed it, so HTMX swaps it in #}
+{# too. Needs item from graded.add_grading_notes. #}
+<p class="card-note" id="card-note"{% if oob %} hx-swap-oob="true"{% endif %}>{% if item.graded_as %}<a class="graded" href="#answer">{{ item.graded_as }}</a>{% elif item.grading_note %}<a href="#answer">{% include "cards/_note_words.html" with note=item.grading_note %}</a>{% endif %}</p>

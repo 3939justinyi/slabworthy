@@ -592,6 +592,7 @@ details.rules li { margin-bottom: 4px; list-style: disc; }
 .card-top p.card-note { margin-top: 6px; font-weight: 700; }
 .card-top p.card-note:empty { display: none; }
 .card-note a { color: var(--good); text-decoration: none; }
+.card-note a.graded { color: var(--strong); }
 .card-note a:focus-visible, a.take:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
 .own-notes { margin: 14px 0 0; color: var(--soft); overflow-wrap: anywhere; }
 a.take { margin: 16px 0 0; text-decoration: none; }
@@ -1318,6 +1319,9 @@ details.sorting summary:focus-visible { outline: 2px solid var(--good); }
 .grading-note { display: block; color: var(--good); font-weight: 700; }
 .caption .grading-note { overflow: visible; white-space: normal; }
 .pocket-card .pocket.worth { border-color: var(--mint); box-shadow: 0 0 0 1px var(--mint); }
+/* A card that has been graded says so, in place of whether it's worth it. */
+.graded-note { display: block; color: var(--strong); font-weight: 700; }
+.caption .graded-note { overflow: visible; white-space: normal; }
 
 .card-list { display: flex; flex-direction: column; }
 .list-row {

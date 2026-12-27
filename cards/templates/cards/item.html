@@ -18,7 +18,8 @@
         <p class="price">No price</p>
       {% else %}
         <p class="price">${{ item.price|floatformat:"2g" }}{% if item.quantity > 1 %} <small>each</small>{% endif %}</p>
-        <p>as of {{ item.price_date|date:"M j, Y" }}</p>
+        {# A graded card would sell for something else, so this says which price. #}
+        <p>{% if item.graded_as %}raw, {% endif %}as of {{ item.price_date|date:"M j, Y" }}</p>
       {% endif %}
       {% include "cards/_card_note.html" %}
     </div>

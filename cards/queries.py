@@ -284,7 +284,7 @@ def newest_full_checks(items):
         item__in=[item.pk for item in items],
         front_left__isnull=False,
         back_left__isnull=False,
-    )
+    ).select_related("real_grade")
     newest = {}
     for check in found.order_by("-checked_at", "-pk"):
         newest.setdefault(check.item_id, check)

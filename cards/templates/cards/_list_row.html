@@ -10,7 +10,9 @@
   <span>
     <strong>{{ item.card.name }}{% if item.quantity > 1 %} <span class="copies"><span class="for-screen-readers">Quantity </span>×{{ item.quantity }}</span>{% endif %}</strong>
     {{ item.card.set_name }} {{ item.card.number }}, {{ item.variant_words }}
-    {% if item.grading_note %}
+    {% if item.graded_as %}
+      <span class="graded-note">{{ item.graded_as }}</span>
+    {% elif item.grading_note %}
       <span class="grading-note">{% include "cards/_note_words.html" with note=item.grading_note %}</span>
     {% endif %}
   </span>
