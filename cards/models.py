@@ -2,6 +2,9 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
+
+from . import real_grade
 
 
 class Variant(models.TextChoices):
@@ -448,6 +451,91 @@ class GradedPriceLookup(models.Model):
 
     def __str__(self):
         return f"{self.card.name} ({self.get_variant_display()}) on {self.date}"
+
+
+class RealGrade(models.Model):
+    """The grade one check's card really got, and what the app had said.
+
+    app_highest, app_lowest and outcome are worked out when the grade is saved,
+    and again only if a different grade is saved, so a later change to a limit
+    or a flaw rule can't rewrite an old result.
+    """
+
+    class Outcome(models.TextChoices):
+        SAME = real_grade.SAME, "Same"
+        LOWER = real_grade.LOWER, "Lower"
+        HIGHER = real_grade.HIGHER, "Higher"
+
+    centering_check = models.OneToOneField(
+        CenteringCheck, on_delete=models.CASCADE, related_name="real_grade"
+    )
+    company = models.CharField(max_length=10, choices=GradingCompany)
+    grade = models.DecimalField(
+        "real grade",
+        max_digits=3,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        help_text="Leave blank if it's below the lowest grade we list.",
+    )
+    app_highest = models.DecimalField(
+        "app's highest", max_digits=3, decimal_places=1, null=True, blank=True
+    )
+    app_lowest = models.DecimalField(
+        "lowest grade listed", max_digits=3, decimal_places=1
+    )
+    outcome = models.CharField(max_length=6, choices=Outcome)
+    saved_at = models.DateTimeField("date saved", default=timezone.now)
+
+    class Meta:
+        ordering = ["-saved_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.centering_check}: {self.answer}"
+
+    def clean(self):
+        check = getattr(self, "centering_check", None)
+        if check and (check.front_left is None or check.back_left is None):
+            raise ValidationError(
+                {"centering_check": "That check doesn't have both sides."}
+            )
+        listed = CenteringStandard.objects.filter(company=self.company)
+        lowest = listed.aggregate(lowest=models.Min("grade"))["lowest"]
+        if lowest is None or self.grade is None:
+            return
+        if self.grade not in real_grade.slab_grades(self.company, lowest):
+            raise ValidationError(
+                {"grade": f"{self.company} doesn't give that grade."}
+            )
+
+    @property
+    def answer(self):
+        """"PSA 9", or "Below PSA 7"."""
+        words = real_grade.name(self.company, self.grade, self.app_lowest)
+        return words[0].upper() + words[1:]
+
+    @property
+    def graded_words(self):
+        """"Graded PSA 9", as the collection and a folded check say it."""
+        return f"Graded {real_grade.name(self.company, self.grade, self.app_lowest)}"
+
+    @property
+    def app_said(self):
+        """The app's highest grade, such as "PSA 10" or "below PSA 7"."""
+        return real_grade.name(self.company, self.app_highest, self.app_lowest)
+
+    @property
+    def chip(self):
+        """The real grade on its own, "<7" if it was below what's listed."""
+        if self.grade is None:
+            return f"<{real_grade.number(self.app_lowest)}"
+        return real_grade.number(self.grade)
+
+    @property
+    def sentence(self):
+        return real_grade.sentence(
+            self.company, self.grade, self.app_highest, self.app_lowest, self.outcome
+        )
 
 
 class DemoStart(models.Model):

@@ -1,8 +1,10 @@
 from django.contrib import admin
 
 from . import claude
+from .collection import save_real_grade
 from .models import (
     Card,
+    CenteringCheck,
     CenteringStandard,
     CollectionItem,
     FlawRule,
@@ -10,6 +12,7 @@ from .models import (
     PhotoReading,
     PokemonType,
     PriceSnapshot,
+    RealGrade,
 )
 
 
@@ -77,6 +80,43 @@ class GradingFeeAdmin(admin.ModelAdmin):
         "date_checked",
     ]
     list_filter = ["company", "is_open", "members_only"]
+
+
+@admin.register(RealGrade)
+class RealGradeAdmin(admin.ModelAdmin):
+    list_display = [
+        "centering_check",
+        "company",
+        "grade",
+        "app_highest",
+        "outcome",
+        "saved_at",
+    ]
+    list_filter = ["company", "outcome"]
+    search_fields = [
+        "centering_check__item__card__name",
+        "centering_check__item__user__username",
+    ]
+    list_select_related = ["centering_check__item__card"]
+    # What the app said is worked out, never typed.
+    readonly_fields = ["app_highest", "app_lowest", "outcome", "saved_at"]
+
+    def get_readonly_fields(self, request, obj=None):
+        # A saved grade stays on its check.
+        if obj:
+            return ["centering_check", *self.readonly_fields]
+        return self.readonly_fields
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "centering_check":
+            kwargs["queryset"] = CenteringCheck.objects.filter(
+                front_left__isnull=False, back_left__isnull=False
+            ).select_related("item__card")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        # The same rules as on the site: an unchanged grade keeps its old result.
+        obj.pk = save_real_grade(obj.centering_check, obj.company, obj.grade).pk
 
 
 @admin.register(PhotoReading)

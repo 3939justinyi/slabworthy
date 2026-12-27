@@ -4,7 +4,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from . import tcgdex
+from . import grading, queries, real_grade, tcgdex
 from .centering import EDGES
 from .models import (
     Card,
@@ -14,6 +14,7 @@ from .models import (
     GradedPriceLookup,
     PokemonType,
     PriceSnapshot,
+    RealGrade,
 )
 
 
@@ -170,3 +171,42 @@ def save_answers(check, answers):
 def save_label(check, label):
     check.label = label
     check.save(update_fields=["label"])
+
+
+@transaction.atomic
+def save_real_grade(check, company, grade):
+    """Save the grade a check's card really got, and what the app says of it now.
+
+    check has both sides. grade is one company gives, or None for below the
+    lowest the app lists. Saving the grade that's already saved changes nothing,
+    so an old result stays as it was.
+    """
+    saved = RealGrade.objects.select_for_update().filter(centering_check=check).first()
+    if saved and (saved.company, saved.grade) == (company, grade):
+        return saved
+    standards = queries.centering_standards()
+    front, back = (queries.saved_centering(check, side) for side in check.SIDES)
+    ceilings = grading.highest_ceilings(
+        grading.centering_ceilings(front, back, check.item.card.supertype, standards),
+        check.answers,
+        queries.flaw_rules(),
+        standards,
+    )
+    said = next(ceiling for ceiling in ceilings if ceiling.company == company)
+    listed = [s.grade for s in standards if s.company == company]
+    found, _ = RealGrade.objects.update_or_create(
+        centering_check=check,
+        defaults={
+            "company": company,
+            "grade": grade,
+            "app_highest": said.grade,
+            "app_lowest": said.lowest,
+            "outcome": real_grade.outcome(grade, said.grade, listed),
+            "saved_at": timezone.now(),
+        },
+    )
+    return found
+
+
+def remove_real_grade(check):
+    RealGrade.objects.filter(centering_check=check).delete()
