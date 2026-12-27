@@ -44,7 +44,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   at it. Nothing below the list writes a color of its own (a test checks), so a
   new color goes in the list. The design it follows is kept outside the repo
 - `cards/templates/base.html`: the header, and on phones the bottom bar, which
-  is the same links moved by CSS: Collection, Add card and Guide. Logged out
+  is the same links moved by CSS: Collection, Add card and Guide (they're in
+  `_nav.html`, which It came back shows under a header of its own). Logged out
   there's no bar, and the header has the Guide link. The check page has a header of its own, with a back button to the card, and
   shows no site header, bottom bar or demo notice.
   Icons are in `templates/icons/` as `.html`, because `test_pictures.py` refuses
@@ -68,7 +69,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   sticker's "each" drops to a second line when it doesn't fit. HTMX only honors
   the first trigger named for an event, so `hx-trigger` has one per event. A
   quantity shows only above 1, and a card's price date only when it's older than
-  the one at the top
+  the one at the top. "See how your 4 graded cards did" is under the price
+  date once there's a real grade, for one more query
 - A card worth grading has a note in both views, and in the binder a mint edge
   and the note in place of its set. `graded.add_grading_notes` judges each shown
   entry by its newest check with both sides and the graded prices saved for that
@@ -76,7 +78,9 @@ This is a portfolio project and the owner needs to be able to explain every file
   and goes by the company that page lists first. Only "Worth it" and "Only if it
   gets" make a note. No note when the graded prices are over 30 days old, and
   opening the collection never looks anything up. It takes five queries however
-  many entries there are
+  many entries there are. When that newest full check has a real grade, both
+  views and the card's page say "Graded PSA 9" instead, the binder has no mint
+  edge, and the card's page calls its price raw
 - A check's result is one block (`cards/_result.html`): what the centering
   allows at PSA, with PSA's reason when it's held back, then the other
   companies; a ruler for each ratio; the self check; the answer panel; each
@@ -85,7 +89,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   blocks are PSA's limits from `CenteringStandard`, and grades with one limit
   share a block. Front rulers run from 50/50 to 75/25 and back ones to 100/0.
   A Trainer or Energy front has no blocks top to bottom and says so. A check with
-  one side shows its two rulers only
+  one side shows its two rulers only. With a real grade, "What you saw" and
+  "What it really got" take the place of the self check and the answer
 - A card's page: the picture beside its name, set, condition, copies and price,
   then "Check this card", "Past checks", and Edit and Remove last. Under the
   price is the note My Collection shows (`cards/_card_note.html`), which jumps to
@@ -93,7 +98,21 @@ This is a portfolio project and the owner needs to be able to explain every file
   the note too, told apart from the check page by `HX-Current-URL`. The newest
   check is shown in full and each older one folded to a line, with its PSA grade
   after the self check; if the newest has one side only, the newest full one is
-  left open
+  left open. Each check
+  with both sides ends with "Back from grading? Add its grade" (never on the
+  check page); a graded one is folded to "Graded PSA 9"
+- The grade a card really got: one `RealGrade` a check with both sides, also
+  in the admin. It keeps what the app said when it was saved (highest and lowest
+  grade, and same, lower or higher), worked out again only if a different grade
+  is saved. `cards/real_grade.py` holds those rules and the sentence, with no
+  database code: a real grade rounds down to a grade the app lists
+- It came back (`/collection/<pk>/came-back/<visit>/`): only for the owner of a
+  check with both sides. A tap on a company or grade swaps the slab and buttons
+  with HTMX and saves nothing. Graded cards (`/graded-cards/`) and the panel
+  under that form (the newest four) count only the signed in person's cards
+- A graded check is kept as it was: photos, self check taps and price buttons
+  for it are refused, without measuring or looking anything up, until the grade
+  is removed. Its label can still be changed
 - When "Can't say" is for lack of sales, the panel names the company and grade
   and the price it would have to sell for to break even
 - The self check (`cards/_self_check.html`): corners, edges and surface, asked
@@ -142,7 +161,10 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
   `python manage.py load_sample_collection`, which also saves graded prices for
   the three cards in `SAMPLE_CHECKS` and for `PHOTO_CARD` (8 credits if they're
-  over 7 days old)
+  over 7 days old). `SAMPLE_GRADES` gives four more cards a check, clean answers
+  and a made-up real grade. Their graded prices are never looked up, and they're
+  left out of "Is grading worth it?" in Things to try. `sync_sample_checks` saves
+  both lists, using only the database, and demo copies get the grades too
 - `cards/sample_photos/`: upright front and back photos of building card 62
   (Zamazenta, `PHOTO_CARD`), 1400 pixels wide. In a demo, Add Card and that
   card's check page have a button that posts `sample` instead of a file, and the
@@ -153,8 +175,9 @@ This is a portfolio project and the owner needs to be able to explain every file
 - A demo's My Collection has a "Things to try" list between the value bar and
   the search box
 - `python manage.py update_prices`: the daily job. Saves today's raw price for
-  every owned variant of every card in any collection, and refreshes the graded
-  prices of the `SAMPLE_CHECKS` cards and `PHOTO_CARD` when a week old. It never
+  every owned variant of every card in any collection, syncs the sample checks and
+  grades, and refreshes the graded prices of the `SAMPLE_CHECKS` cards and
+  `PHOTO_CARD` when a week old. It never
   looks up graded prices for any other card, and stops itself after an hour
 - `cards/tcgdex.py`: the only code that calls TCGdex. Tests must never reach the
   network (`cards/tests/conftest.py` blocks it, for `requests` and for the

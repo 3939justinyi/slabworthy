@@ -6,7 +6,9 @@ at TCGplayer market prices. A photo of a card's front is enough to find it. Each
 card also has a centering check from phone photos and a three-question check of
 its corners, edges and surface by eye. Together they give the highest grade left
 open at PSA, Beckett and TAG, and an estimate of whether grading the card is
-worth the fee. Uploaded photos are never written to disk.
+worth the fee. When a graded card comes back, you can enter the grade it really
+got and see how often the app was right. Uploaded photos are never written to
+disk.
 
 **Live: <https://slabworthy-production.up.railway.app>** (the demo button needs
 no sign up). In the demo, start with the "Things to try" list above the cards. It
@@ -50,8 +52,9 @@ It asks TCGdex once for each card in anyone's collection and saves today's raw
 price for every variant someone owns. Cards that already have today's prices are
 skipped, so a second run is cheap. A card that fails doesn't stop the others; the
 command exits with an error only if every card it tried failed, and stops itself
-after an hour. It also refreshes the graded prices of four of the demo's sample
-cards once they're a week old (at most 8 credits a week), and never looks up
+after an hour. It also brings the demo's sample checks and made-up grades up to
+date, and refreshes the graded prices of the three sample checks and the sample
+photo card once they're a week old (at most 8 credits a week). It never looks up
 graded prices for any other card. On Railway it's meant to run once a day as a
 cron service.
 
@@ -155,6 +158,22 @@ The answer is the first of these that applies
 - It's an estimate. A grader looks far closer than a phone photo or you can,
   and prices move.
 
+## When the card comes back
+
+A check with both sides has a row, "Back from grading? Add its grade". The grade
+on the slab is saved beside what the app said at that moment: its highest grade
+at that company, and whether the real one was the same, lower or higher. It's
+worked out once, so changing a limit or a rule later never rewrites an old
+result ([`cards/real_grade.py`](cards/real_grade.py)).
+
+- A real grade is first rounded down to the nearest grade the app lists for that
+  company, so a PSA 8.5 counts as an 8 and a Beckett 10 as a 9.5.
+- The check is then kept as it was: new answers and new photos are refused until
+  the grade is removed.
+- [Graded cards](cards/templates/cards/graded_cards.html) counts how many came in
+  no higher than the app allowed, and how many got exactly its highest grade,
+  from your own cards only.
+
 ## Design choices worth asking about
 
 - **Demo accounts.** Each visitor gets a private copy of one sample collection,
@@ -170,8 +189,10 @@ The answer is the first of these that applies
   ([`cards/tests/test_pictures.py`](cards/tests/test_pictures.py)).
 - **A demo of the grading answer that costs nothing per visitor.** Three sample
   cards come with a centering check whose numbers are made up, and tagged
-  "Sample" where they show. `load_sample_collection` saves their
-  graded prices, and demo accounts see those, with the date, however old.
+    "Sample" where they show. `load_sample_collection` saves their
+  graded prices, and demo accounts see those, with the date, however old. Four
+  more cards have a made-up real grade, so Graded cards has something to show;
+  their graded prices are never looked up.
 - **Login limit behind a proxy.** On Railway every request arrives from the
   proxy, so limiting by the connecting address would lump all visitors together.
   The app reads `X-Real-IP`, which Railway's edge sets, and locks a username and
