@@ -1,0 +1,8 @@
+{# What goes under both photos on the check page. shown is None until a side #}
+{# has been measured. Needs item and visit. #}
+{% if shown %}
+  <p class="lines">Green is the card's edge and red is the inside of its border. If a line is in the wrong place, don't trust the numbers.</p>
+  {% include "cards/_result.html" %}
+{% else %}
+  <p class="waiting">Add both photos to see what the centering allows.</p>
+{% endif %}

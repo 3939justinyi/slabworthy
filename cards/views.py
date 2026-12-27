@@ -248,7 +248,8 @@ def centering_page(request, pk):
         "rules": photo_rules.PHOTO_RULES,
         "sides": CenteringCheck.SIDES,
         "visit": uuid.uuid4(),
-        "thin_top": item.card.supertype in grading.THIN_TOP,
+        # Open for someone who hasn't done this before.
+        "open_rules": not queries.has_checked(request.user),
         "label_length": CenteringCheck.LABEL_LENGTH,
         "next": _return_url(request),
         "use_sample": has_sample_photos(request.user, item),
@@ -259,7 +260,8 @@ def centering_page(request, pk):
 @login_required
 @require_POST
 def centering_side(request, pk, side):
-    """Check one side's photo and return that side's part of the page again.
+    """Check one side's photo and return that side's part of the page again,
+    and the result under both sides.
 
     A refusal is still a 200, because HTMX doesn't display error responses.
     """
@@ -290,9 +292,10 @@ def centering_side(request, pk, side):
         "visit": visit,
         "result": result,
         "saved": sides[side],
-        # The grades take both sides, so each upload replaces them too.
-        "grades": _grades(item, sides, queries.centering_standards()),
-        "swap_grades": True,
+        # The result takes both sides, so each upload replaces it too.
+        "shown": _result(request, item, sides, queries.centering_standards()),
+        "thin_top": item.card.supertype in grading.THIN_TOP,
+        "swap_result": True,
         "use_sample": use_sample,
     }
     response = render(request, "cards/_centering_side.html", context)
@@ -326,22 +329,6 @@ def _uploaded_photo(request):
     if not form.is_valid():
         return None, form.errors["photo"][0]
     return form.cleaned_data["photo"], ""
-
-
-def _grades(item, sides, standards):
-    """What to show for one check's grades, or None if nothing was measured.
-
-    sides is {"front": Centering or None, "back": the same}.
-    """
-    missing = [side for side, found in sides.items() if found is None]
-    if len(missing) == len(sides):
-        return None
-    if missing:
-        return {"missing": missing[0]}
-    ceilings = grading.centering_ceilings(
-        sides["front"], sides["back"], item.card.supertype, standards
-    )
-    return {"ceilings": ceilings, "priced": pricetracker.is_set_up()}
 
 
 def _result(request, item, sides, standards):

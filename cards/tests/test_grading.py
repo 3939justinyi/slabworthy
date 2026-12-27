@@ -212,6 +212,14 @@ def check_page(client, item):
     return client.get(reverse("centering", args=[item.pk])).content.decode()
 
 
+def checked_page(client, item):
+    """What the check page holds once both photos are in: the last response."""
+    visit = uuid.uuid4()
+    photo = card_photo((3.0, 3.0, 3.0, 3.0))
+    upload(client, item, "front", photo, visit)
+    return upload(client, item, "back", photo, visit).content.decode()
+
+
 def test_the_check_page_shows_grades_once_both_sides_are_in(
     client, item, off_centre, centred
 ):
@@ -221,10 +229,10 @@ def test_the_check_page_shows_grades_once_both_sides_are_in(
     first = upload(client, item, "front", off_centre, visit).content.decode()
     second = upload(client, item, "back", centred, visit).content.decode()
 
-    assert 'id="grades" aria-live="polite" hx-swap-oob="true"' in first
+    assert 'id="result" aria-live="polite" hx-swap-oob="true"' in first
     assert "Add the back photo too" in first
-    assert "Highest grade" not in first
-    assert "Highest grade the centering allows" in second
+    assert "Centering allows" not in first
+    assert "<h2>Centering allows a PSA 7</h2>" in second
     assert "PSA 7. Front left to right is" in second
 
 
@@ -232,7 +240,7 @@ def test_a_back_on_its_own_asks_for_the_front(client, item, centred):
     page = upload(client, item, "back", centred, uuid.uuid4()).content.decode()
 
     assert "Add the front photo too" in page
-    assert "Highest grade" not in page
+    assert "Centering allows" not in page
 
 
 def test_a_refused_retake_keeps_the_grades(client, item, centred):
@@ -263,7 +271,7 @@ def test_history_asks_for_both_sides_when_one_is_missing(client, item):
     assert "Highest grade" not in page
 
 
-@pytest.mark.parametrize("page_of", [item_page, check_page])
+@pytest.mark.parametrize("page_of", [item_page, checked_page])
 def test_pages_say_what_the_grades_leave_out(client, item, page_of):
     saved_check(item, front=borders(), back=borders())
 
@@ -274,7 +282,7 @@ def test_pages_say_what_the_grades_leave_out(client, item, page_of):
     assert "thinner top border" not in page
 
 
-@pytest.mark.parametrize("page_of", [item_page, check_page])
+@pytest.mark.parametrize("page_of", [item_page, checked_page])
 def test_a_trainer_cards_pages_say_why_top_to_bottom_is_skipped(client, user, page_of):
     trainer = add(user, "Nest Ball", supertype="Trainer")
     saved_check(trainer, front=borders(50, 58), back=borders())

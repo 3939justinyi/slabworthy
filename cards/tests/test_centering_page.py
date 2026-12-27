@@ -14,7 +14,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 
-from cards import photo_check, photo_rules
+from cards import centering, photo_check, photo_rules
 from cards.models import CenteringCheck
 
 from .test_centering import (
@@ -108,10 +108,10 @@ def test_front_and_back_are_shown_and_saved_in_one_row(client, item, front, back
     first = upload(client, item, "front", front, visit)
     second = upload(client, item, "back", back, visit)
 
-    for response in (first, second):
+    for response, side in ((first, "front"), (second, "back")):
         page = response.content.decode()
-        assert "Left to right:" in page
-        assert "Top to bottom:" in page
+        assert f"{side.capitalize()}, left to right" in page
+        assert f"{side.capitalize()}, top to bottom" in page
         assert 'src="data:image/jpeg;base64,' in page
         assert "<html" not in page
     check = CenteringCheck.objects.get()
@@ -266,8 +266,9 @@ def test_a_refused_retake_leaves_the_earlier_result(client, item, front):
     response = upload(client, item, "front", blank(), visit)
 
     page = response.content.decode()
-    assert "Your earlier front result is still saved" in page
-    assert "Left to right:" in page
+    said = " ".join(page.split())
+    assert "Your earlier front result is still saved: left 4.0, right 2.0," in said
+    assert "Front, left to right" in page  # its rulers stay under the photos
     assert CenteringCheck.objects.values().get() == before
 
 
@@ -403,7 +404,7 @@ def test_a_visit_id_does_not_reach_another_users_result(
 ):
     visit = uuid.uuid4()
     theirs = CenteringCheck.objects.create(
-        item=stranger_item, visit=visit, front_left=1.5, front_right=4.5,
+        item=stranger_item, visit=visit, front_left=1.7, front_right=4.3,
         front_top=3, front_bottom=3,
     )
 
@@ -411,12 +412,12 @@ def test_a_visit_id_does_not_reach_another_users_result(
     response = upload(client, item, "front", blank(), visit)
 
     assert response.context["saved"] is None
-    assert "1.5" not in response.content.decode()
+    assert "1.7" not in response.content.decode()
 
     upload(client, item, "front", front, visit)
 
     theirs.refresh_from_db()
-    assert theirs.front_left == 1.5
+    assert theirs.front_left == 1.7
     assert CenteringCheck.objects.get(item=item).visit == visit
 
 
@@ -458,9 +459,147 @@ def test_a_response_replaces_the_side_with_an_empty_input(client, item, front):
     for photo in (front, blank()):
         page = upload(client, item, "front", photo, uuid.uuid4()).content.decode()
 
-        assert '<section id="side-front">' in page
+        assert '<section id="side-front" class="side">' in page
         assert 'hx-target="#side-front"' in page
         assert 'hx-swap="outerHTML"' in page
         assert re.search(r'type="file" name="photo"[^>]* required>', page)
         assert "The upload didn't finish" in page
         assert 'type="submit">Try again' in page
+
+
+def test_the_page_has_its_own_header_and_no_way_around_the_site(client, item):
+    page = client.get(reverse("centering", args=[item.pk])).content.decode()
+
+    back = f'href="{reverse("item", args=[item.pk])}?next=%2Fcollection%2F"'
+    assert f'class="back" {back} aria-label="Back to Pikachu"' in page
+    assert "<h1>Pikachu</h1>" in page
+    assert 'class="container site-header"' not in page
+    assert 'class="site-nav"' not in page and "has-bar" not in page
+
+
+def test_a_demo_gets_no_notice_on_this_page(client, django_user_model):
+    demo = django_user_model.objects.create_user(username="demo:abc")
+    client.force_login(demo)
+    item = add(demo, "Pikachu")
+
+    page = client.get(reverse("centering", args=[item.pk])).content.decode()
+
+    assert "demo account" not in page
+    assert "demo account" in client.get(reverse("item", args=[item.pk])).content.decode()
+
+
+@pytest.mark.parametrize(
+    "checks, opened",
+    [([], True), ([True], True), ([False], False)],
+    ids=["none", "only-sample-ones", "one-of-their-own"],
+)
+def test_the_rules_start_open_only_the_first_time(client, user, item, checks, opened):
+    other = add(user, "Eevee")  # a check on any card counts
+    for is_sample in checks:
+        CenteringCheck.objects.create(item=other, visit=uuid.uuid4(), is_sample=is_sample)
+
+    page = client.get(reverse("centering", args=[item.pk])).content.decode()
+
+    assert ('<details class="fold rules" open>' in page) is opened
+    assert '<summary>Photo rules</summary>' in page
+
+
+def picture_of(data_uri):
+    data = data_uri.removeprefix("data:image/jpeg;base64,")
+    return np.asarray(Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB"))
+
+
+def lines_in(pixels):
+    """Where the pure green and red lines are."""
+    red, green, blue = (pixels[..., i].astype(int) for i in range(3))
+    return (
+        (green > 150) & (red < 90) & (blue < 90),
+        (red > 200) & (green < 70) & (blue < 70),
+    )
+
+
+def test_a_measured_card_also_comes_back_straightened(front):
+    result = photo_check.check(front, "front")
+
+    pixels = picture_of(result.straightened)
+    px = centering.PX_PER_MM
+    room = 3 * px  # of paper around the card
+    height, width = pixels.shape[:2]
+    assert (width, height) == (63 * px + 2 * room, 88 * px + 2 * room)
+    green, red = lines_in(pixels)
+    # Upright: the card's edge runs straight down, 3 mm in from each side, and
+    # the inside of its border as far in as was measured.
+    middle = slice(height // 3, 2 * height // 3)
+    for mask, left, right in (
+        (green, room, width - room),
+        (red, room + result.found.left * px, width - room - result.found.right * px),
+    ):
+        columns = np.flatnonzero(mask[middle].mean(axis=0) > 0.9)
+        assert columns.min() == pytest.approx(left, abs=4)
+        assert columns.max() == pytest.approx(right, abs=4)
+
+
+def test_the_widths_sit_around_the_straightened_card(client, item, front):
+    response = upload(client, item, "front", front, uuid.uuid4())
+
+    page = " ".join(response.content.decode().split())
+    check = CenteringCheck.objects.get()
+    assert f'<img src="{response.context["result"].straightened}"' in page
+    for name, width in (("top", check.front_top), ("bottom", check.front_bottom)):
+        assert f"{name.capitalize()} <strong>{width:.1f}</strong> mm" in page
+    for name, width in (("left", check.front_left), ("right", check.front_right)):
+        assert f"{name.capitalize()}<br><strong>{width:.1f}</strong> mm" in page
+
+
+def test_a_refused_photo_comes_back_as_it_was_taken(client, item):
+    photo = photograph(draw_full_art(), angle=-7)  # found, but with no border
+
+    response = upload(client, item, "front", photo, uuid.uuid4())
+
+    result = response.context["result"]
+    assert result.refusal and not result.straightened
+    height, width = picture_of(result.picture).shape[:2]
+    assert width == centering.WORK_WIDTH
+    page = response.content.decode()
+    assert 'class="measured"' not in page and 'class="ruler"' not in page
+    assert "Take or choose the front photo</label>" in page  # not "Retake"
+    assert "Add both photos to see what the centering allows." in page
+
+
+def test_one_side_shows_its_rulers_and_asks_for_the_other(client, item, front):
+    response = upload(client, item, "front", front, uuid.uuid4())
+
+    page = response.content.decode()
+    assert page.count('class="ruler"') == 2
+    assert "Add the back photo too, to see what the centering allows." in page
+    assert "Centering allows" not in page and 'class="answer"' not in page
+
+
+def test_both_sides_give_the_result_under_both_photos(client, item, front, back):
+    visit = uuid.uuid4()
+    upload(client, item, "front", front, visit)
+
+    page = upload(client, item, "back", back, visit).content.decode()
+
+    assert page.count('class="ruler"') == 4
+    assert "<h2>Centering allows" in page and "Is grading worth it?" in page
+
+
+def test_the_label_comes_last(client, item):
+    page = client.get(reverse("centering", args=[item.pk])).content.decode()
+
+    places = [page.index(text) for text in ('id="side-back"', 'id="result"', 'name="label"')]
+    assert places == sorted(places)
+
+
+def test_the_photo_button_is_a_label_on_a_focusable_input(client, item):
+    page = client.get(reverse("centering", args=[item.pk])).content.decode()
+
+    for side in ("front", "back"):
+        # Right after its input, which the stylesheet relies on for the focus
+        # ring. The input isn't hidden in a way that would skip it on Tab.
+        assert re.search(
+            rf'<input type="file" name="photo" id="photo-{side}" class="photo-input"'
+            rf'[^>]* required>\s*<label for="photo-{side}" class="take">',
+            page,
+        )

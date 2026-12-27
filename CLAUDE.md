@@ -45,6 +45,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   new color goes in the list. The design it follows is kept outside the repo
 - `cards/templates/base.html`: the header, and on phones the bottom bar, which
   is the same links moved by CSS. There's no Guide link until that page exists.
+  The check page has a header of its own, with a back button to the card, and
+  shows no site header, bottom bar or demo notice.
   Icons are in `templates/icons/` as `.html`, because `test_pictures.py` refuses
   `.svg` files
 - `templates/404.html` and `500.html`: our Not Found and Server Error pages,
@@ -91,6 +93,14 @@ This is a portfolio project and the owner needs to be able to explain every file
   prices". Only those two buttons may spend credits: opening a page and
   Recalculate never look anything up. Demo accounts see saved prices of any age
   and get no "Get new prices"
+- The check page: the photo rules, folded unless the user has no saved check of
+  their own (sample ones don't count), then each side, the result block under
+  both photos and the label last. A measured photo comes back straightened with
+  3 mm of paper around it, its four widths beside it; a refused one comes back
+  as it was taken. With one side measured the result is that side's two rulers
+- Photo buttons (`cards/_photo_input.html`, on the check page and Add Card): the
+  real file input is hidden from sight but still takes focus, and its label is
+  the button. The input, its label and `.upload-failed` have to stay siblings
 - `cards/result.py`: the words and ruler widths of a result, from ratios, grades
   and verdicts already worked out. No database code, and it judges nothing
 - `cards/queries.py`: every read of a user's collection
@@ -157,7 +167,7 @@ This is a portfolio project and the owner needs to be able to explain every file
 - `cards/photo_rules.py`: the photo instructions shown on the check page and
   the upload limits. Change the rules only here
 - `cards/photo_check.py`: measures one uploaded photo and draws the lines on
-  it, all in memory
+  it, and on a straightened copy of the card for the check page, all in memory
 - `cards/grading.py`: the highest grade a card's centering allows at each
   company. The limits and fees are the `CenteringStandard` and `GradingFee`
   models, edited in the admin

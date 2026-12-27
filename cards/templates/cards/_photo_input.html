@@ -1,0 +1,6 @@
+{# The button that takes or chooses a photo. The real input is hidden from #}
+{# sight but not from the keyboard, and its label is the button, so an iPhone #}
+{# still offers both the camera and the photo library. Needs input_id, style #}
+{# ("take" or "retake") and text; unseen is more text for screen readers. #}
+<input type="file" name="photo" id="{{ input_id }}" class="photo-input" accept="image/jpeg"{% if described_by %} aria-describedby="{{ described_by }}"{% endif %} required>
+<label for="{{ input_id }}" class="{{ style }}">{% if style == "take" %}{% include "icons/camera.html" %}{% endif %}{{ text }}{% if unseen %}<span class="for-screen-readers">{{ unseen }}</span>{% endif %}</label>

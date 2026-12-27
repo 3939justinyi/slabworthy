@@ -13,7 +13,9 @@
           integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg"
           crossorigin="anonymous" defer></script>
 </head>
-<body{% if user.is_authenticated %} class="has-bar"{% endif %}>
+{# The check page replaces the header, and with it the bottom bar. #}
+<body{% block body_class %}{% if user.is_authenticated %} class="has-bar"{% endif %}{% endblock %}>
+  {% block header %}
   <header class="container site-header">
     <a class="brand" href="{% url 'home' %}">Slabworthy</a>
     {% if user.is_authenticated %}
@@ -38,14 +40,17 @@
       <a class="header-link" href="{% url 'signup' %}">Sign up</a>
     {% endif %}
   </header>
+  {% endblock %}
 
   <main class="container">
-    {% if is_demo %}
-      <article>
-        You're using a demo account, and changes disappear after a day.
-        <a href="{% url 'signup' %}">Sign up</a> to keep your own collection.
-      </article>
-    {% endif %}
+    {% block demo_notice %}
+      {% if is_demo %}
+        <article>
+          You're using a demo account, and changes disappear after a day.
+          <a href="{% url 'signup' %}">Sign up</a> to keep your own collection.
+        </article>
+      {% endif %}
+    {% endblock %}
     {% for message in messages %}
       <p role="status"><mark>{{ message }}</mark></p>
     {% endfor %}

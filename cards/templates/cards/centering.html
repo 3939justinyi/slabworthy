@@ -2,31 +2,36 @@
 
 {% block title %}Check centering: {{ item.card.name }}{% endblock %}
 
-{# No sun or moon here: a reload would clear the photos being checked. #}
-{% block mode_button %}{% endblock %}
+{# This page has a header of its own: no site header, bottom bar or demo #}
+{# notice, and so no sun or moon, which would clear the photos by reloading. #}
+{% block body_class %}{% endblock %}
+{% block demo_notice %}{% endblock %}
+{% block header %}
+  <header class="container check-header">
+    <a class="back" href="{% url 'item' item.pk %}?next={{ next|urlencode:'' }}" aria-label="Back to {{ item.card.name }}">{% include "icons/previous.html" %}</a>
+    <div>
+      <h1>{{ item.card.name }}</h1>
+      <p>{{ item.card.set_name }} {{ item.card.number }}, {% if item.variant == "firstEdition" or item.variant == "wPromo" %}{{ item.get_variant_display }}{% else %}{{ item.get_variant_display|lower }}{% endif %}, {{ item.get_condition_display }}</p>
+    </div>
+  </header>
+{% endblock %}
 
 {% block content %}
-  <p><a href="{% url 'item' item.pk %}?next={{ next|urlencode:'' }}">← Back to {{ item.card.name }}</a></p>
-  <h1>Check centering</h1>
-  <p>{{ item.card.name }} · {{ item.card.set_name }} · #{{ item.card.number }} · {{ item.get_variant_display }}</p>
-
-  <article>
-    <strong>Photo rules</strong>
+  <details class="fold rules"{% if open_rules %} open{% endif %}>
+    <summary>Photo rules</summary>
     <ul>
       {% for rule in rules %}<li>{{ rule }}</li>{% endfor %}
     </ul>
-  </article>
-
-  {% include "cards/_label_field.html" with label="" %}
+  </details>
 
   {% for side in sides %}
     {% include "cards/_centering_side.html" %}
   {% endfor %}
 
-  <h2>Grades</h2>
   {# Each upload's response replaces this. #}
-  <div id="grades" aria-live="polite">
-    {% include "cards/_grades.html" %}
+  <div id="result" aria-live="polite">
+    {% include "cards/_check_result.html" %}
   </div>
-  {% include "cards/_grade_notes.html" %}
+
+  {% include "cards/_label_field.html" with label="" %}
 {% endblock %}

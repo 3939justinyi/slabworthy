@@ -311,19 +311,6 @@ a[role="button"] { display: flex; align-items: center; justify-content: center; 
   --pico-border-color: var(--off);
   --pico-color: var(--strong);
 }
-[type="file"]::file-selector-button {
-  --pico-background-color: var(--chip);
-  --pico-border-color: var(--field-line);
-  --pico-color: var(--strong);
-  border-radius: 999px;
-  font-weight: 700;
-}
-[type="file"]::file-selector-button:is(:hover, :active, :focus) {
-  --pico-background-color: var(--chip);
-  --pico-border-color: var(--off);
-  --pico-color: var(--strong);
-}
-
 /* ---- Fields ---- */
 /* 16px or more, or an iPhone zooms in on the field being typed in. */
 input:not([type="checkbox"], [type="radio"]), select, textarea {
@@ -350,21 +337,20 @@ select:not([multiple], [size]) {
 
 /* ---- Panels ---- */
 /* Forms that aren't in an <article> or <details> get the same panel. */
-#photo-reader > form:first-of-type, #card-search > form, section[id^="side-"], #grades {
+#photo-reader > form:first-of-type, #card-search > form {
   margin-bottom: var(--pico-spacing);
   padding: 18px;
   border-radius: 16px;
   background: var(--panel);
   box-shadow: var(--shadow);
 }
-section[id^="side-"] img { border-radius: 8px; }
 article {
   padding: 18px;
   border-radius: 16px;
   box-shadow: var(--shadow);
 }
 /* A highlight needs a shade that shows on the panel it's in. */
-article mark, details mark, section[id^="side-"] mark, #photo-reader > form mark, #grades mark {
+article mark, details mark, #photo-reader > form mark {
   background: var(--chip);
 }
 mark { padding: 2px 8px; border-radius: 8px; box-decoration-break: clone; }
@@ -417,6 +403,147 @@ input[type=file]:valid ~ .upload-failed { display: block; }
 .label-status { display: block; margin-bottom: var(--pico-spacing); }
 .label-status span { animation: fade 1s 4s forwards; }
 @keyframes fade { to { opacity: 0; } }
+
+/* ---- Photo buttons ---- */
+/* The file input is out of sight but still takes the keyboard's focus, and its
+   label is the button that shows. */
+.photo-form, #photo-reader > form { position: relative; }
+input[type="file"].photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+}
+label.take, label.retake {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  cursor: pointer;
+}
+label.take {
+  flex-basis: 100%;
+  gap: 10px;
+  min-height: 50px;
+  padding: 6px 16px;
+  border-radius: 25px;
+  background: var(--mint);
+  color: var(--ink);
+  font-size: 1.07rem;
+  font-weight: 800;
+  text-align: center;
+}
+label.take svg { flex: none; width: 20px; height: 20px; }
+label.retake {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  color: var(--strong);
+  font-weight: 700;
+}
+.photo-input:focus-visible + label, button.quiet:focus-visible, .back:focus-visible {
+  outline: 2px solid var(--good);
+  outline-offset: 2px;
+}
+.photo-input:disabled + label { opacity: 0.5; cursor: default; }
+#card-photo-note { display: block; margin-top: 8px; }
+button.quiet {
+  width: 100%;
+  min-height: 44px;
+  margin: 8px 0 0;
+  border: 0;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  color: var(--strong);
+  font-size: 1rem;
+  font-weight: 700;
+}
+#photo-reader > form + form { margin-bottom: var(--pico-spacing); }
+#photo-reader > form + form button.quiet { margin-top: 0; }
+
+/* ---- The check page ---- */
+/* A header of its own, with no site header or bottom bar while taking photos. */
+header.check-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: max(14px, env(safe-area-inset-top));
+  padding-bottom: 10px;
+}
+.check-header > div { min-width: 0; }
+.check-header h1 { --pico-font-size: 1.87rem; margin: 0; }
+.check-header p { margin: 3px 0 0; color: var(--soft); }
+.back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--field-line);
+  color: var(--strong);
+}
+a.back:hover { color: var(--strong); }
+header.check-header + main.container { padding-top: 0; }
+details.rules ul { margin: 0; padding: 0 0 10px 20px; }
+details.rules li { margin-bottom: 4px; list-style: disc; }
+
+.side { margin: 26px 0 0; }
+.side form { margin: 0; }
+.photo-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.photo-form h2 { flex: 1; margin: 0; }
+.photo-form label.take { margin-top: 10px; }
+.photo-form .upload-failed { flex-basis: 100%; margin-top: 10px; }
+.side .uploading { margin: 10px 0 0; }
+.side figure, .side [aria-live] > p { margin: 10px 0 0; }
+.side figure img { border-radius: 8px; }
+
+/* The straightened card in a clear holder, with each border's width beside it. */
+.measured {
+  display: grid;
+  grid-template-areas: "t t t" "l h r" "b b b";
+  grid-template-columns:
+    minmax(max-content, 1fr) minmax(0, 200px) minmax(max-content, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+}
+.holder {
+  grid-area: h;
+  padding: 8px;
+  border: 2px solid var(--holder-line);
+  border-radius: 12px;
+  background: var(--holder);
+  box-shadow: var(--lift);
+}
+.holder img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.mm { margin: 0; color: var(--soft); line-height: 1.2; white-space: nowrap; }
+.mm strong {
+  color: var(--strong);
+  font-size: 1.47rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.mm.top { grid-area: t; text-align: center; }
+.mm.bottom { grid-area: b; text-align: center; }
+.mm.left { grid-area: l; text-align: right; }
+.mm.right { grid-area: r; }
+.lines { margin: 18px 0 0; color: var(--soft); font-size: 0.87rem; }
+.waiting { margin: 28px 0 0; color: var(--soft); }
+#result .result { margin-top: 30px; }
 
 /* ---- A check's result ---- */
 .check-line, .result { margin-bottom: 0; }

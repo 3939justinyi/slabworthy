@@ -207,6 +207,11 @@ def centering_check(item, visit):
     return CenteringCheck.objects.filter(item=item, visit=visit).first()
 
 
+def has_checked(user):
+    """Whether the user has a saved check of their own. Sample ones don't count."""
+    return CenteringCheck.objects.filter(item__user=user, is_sample=False).exists()
+
+
 def saved_centering(check, side):
     """One side of a saved check as a Centering, or None if it isn't there."""
     if check is None or getattr(check, f"{side}_left") is None:

@@ -1,8 +1,7 @@
 {# Adding a card from a photo. An upload's response replaces the whole section, #}
 {# which empties the file input. #}
 <section id="photo-reader">
-  {# The photo uploads as soon as it's chosen. "submit" is for Try again. On an #}
-  {# iPhone this one input offers both the camera and the photo library. #}
+  {# The photo uploads as soon as it's chosen. "submit" is for Try again. #}
   <form hx-post="{% url 'card_from_photo' %}"
         hx-encoding="multipart/form-data"
         hx-trigger="change, submit"
@@ -11,8 +10,7 @@
         hx-indicator="#photo-reader"
         hx-disabled-elt="find input[type=file], find button">
     {% csrf_token %}
-    <label for="card-photo">Take or choose a photo of the card's front</label>
-    <input type="file" name="photo" id="card-photo" accept="image/jpeg" required aria-describedby="card-photo-note">
+    {% include "cards/_photo_input.html" with input_id="card-photo" style="take" text="Take or choose the front photo" described_by="card-photo-note" %}
     <small id="card-photo-note">The photo is sent to Claude to be read. Slabworthy doesn't keep it.</small>
     <div class="upload-failed" role="alert">
       <p><mark>The upload didn't finish. Check your connection, then try again.</mark></p>
@@ -27,7 +25,7 @@
           hx-disabled-elt="find button">
       {% csrf_token %}
       <input type="hidden" name="sample" value="1">
-      <button type="submit" class="secondary outline">No card with you? Use our sample photo</button>
+      <button type="submit" class="quiet">No card with you? Use our sample photo</button>
     </form>
   {% endif %}
   <p class="uploading" aria-busy="true">Uploading and reading the card…</p>

@@ -146,7 +146,7 @@ def test_the_sample_counts_against_the_demos_limit(client, visitor, fake_claude)
 def test_only_a_demos_zamazenta_has_the_sample_buttons(client, visitor):
     page = shown(client.get(reverse("centering", args=[item_of(visitor).pk])))
     for side in SIDES:
-        assert f"{BUTTON} {side} photo" in page
+        assert f"{BUTTON} {side}</button>" in page
 
     other = add(visitor, "Pikachu")
     assert BUTTON not in shown(client.get(reverse("centering", args=[other.pk])))
@@ -169,19 +169,19 @@ def test_the_sample_photos_get_the_real_check_and_a_grading_answer(client, visit
 
     for side, page in pages.items():
         assert "data:image/jpeg;base64," in page
-        assert f"{BUTTON} {side} photo" in page
+        # Once a side is measured, its button gives way to Retake.
+        assert BUTTON not in page and ">Retake<" in page
     check = CenteringCheck.objects.get(item=item)
     assert not check.is_sample  # measured, not made up
     for side, (left_right, top_bottom) in ORIGINALS.items():
         found = getattr(check, f"{side}_left_right"), getattr(check, f"{side}_top_bottom")
         assert found == pytest.approx((left_right, top_bottom), abs=0.5)
 
-    assert "Show graded prices" in pages["back"]
-    answer = client.post(
-        reverse("graded_prices", args=[item.pk]), {"visit": str(visit)}
-    )
-    assert "Graded prices from" in shown(answer)
-    assert "$12.00" in shown(answer)
+    # The sample's graded prices are fresh, so the answer needs no tap.
+    assert "Is grading worth it?" in pages["back"]
+    assert "Graded prices from" in pages["back"]
+    assert "$12.00" in pages["back"]
+    assert "Show graded prices" not in pages["back"]
     assert "sample-tag" not in shown(client.get(reverse("item", args=[item.pk])))
 
 

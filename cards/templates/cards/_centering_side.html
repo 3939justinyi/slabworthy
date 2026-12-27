@@ -1,10 +1,9 @@
 {# One side of the check page. An upload's response replaces the whole section, #}
-{# which empties the file input. #}
-<section id="side-{{ side }}">
-  <h2>{{ side|capfirst }}</h2>
-  {# The photo uploads as soon as it's chosen. "submit" is for Try again. On an #}
-  {# iPhone this one input offers both the camera and the photo library. #}
-  <form hx-post="{% url 'centering_side' item.pk side %}"
+{# which empties the file input. saved is what's been measured in this visit. #}
+<section id="side-{{ side }}" class="side">
+  {# The photo uploads as soon as it's chosen. "submit" is for Try again. #}
+  <form class="photo-form"
+        hx-post="{% url 'centering_side' item.pk side %}"
         hx-encoding="multipart/form-data"
         hx-trigger="change, submit"
         hx-target="#side-{{ side }}"
@@ -13,14 +12,18 @@
         hx-disabled-elt="find input[type=file], find button">
     {% csrf_token %}
     <input type="hidden" name="visit" value="{{ visit }}">
-    <label for="photo-{{ side }}">Take or choose the {{ side }} photo</label>
-    <input type="file" name="photo" id="photo-{{ side }}" accept="image/jpeg" required>
+    <h2>{{ side|capfirst }}</h2>
+    {% if saved %}
+      {% include "cards/_photo_input.html" with input_id="photo-"|add:side style="retake" text="Retake" unseen=" the "|add:side|add:" photo" %}
+    {% else %}
+      {% include "cards/_photo_input.html" with input_id="photo-"|add:side style="take" text="Take or choose the "|add:side|add:" photo" %}
+    {% endif %}
     <div class="upload-failed" role="alert">
       <p><mark>The upload didn't finish. Check your connection, then try again.</mark></p>
       <button type="submit">Try again</button>
     </div>
   </form>
-  {% if use_sample %}
+  {% if use_sample and not saved %}
     <form hx-post="{% url 'centering_side' item.pk side %}"
           hx-target="#side-{{ side }}"
           hx-swap="outerHTML"
@@ -29,7 +32,7 @@
       {% csrf_token %}
       <input type="hidden" name="visit" value="{{ visit }}">
       <input type="hidden" name="sample" value="1">
-      <button type="submit" class="secondary outline">No card with you? Use our sample {{ side }} photo</button>
+      <button type="submit" class="quiet">No card with you? Use our sample {{ side }}</button>
     </form>
   {% endif %}
   <p class="uploading" aria-busy="true">Uploading and checking the {{ side }}…</p>
@@ -38,31 +41,36 @@
     {% if result.refusal %}
       <p><mark>{{ result.refusal }}</mark></p>
       <p>Take or choose the {{ side }} photo again above.</p>
-      {% if saved %}<p>Your earlier {{ side }} result is still saved:</p>{% endif %}
-    {% endif %}
-    {% if saved %}
-      <p>
-        Left to right: <strong>{{ saved.left_to_right }}</strong><br>
-        Top to bottom: <strong>{{ saved.top_to_bottom }}</strong><br>
-        <small>
-          Borders in mm: left {{ saved.left|floatformat:1 }}, right {{ saved.right|floatformat:1 }},
-          top {{ saved.top|floatformat:1 }}, bottom {{ saved.bottom|floatformat:1 }}
-        </small>
-      </p>
-    {% endif %}
-    {% if result.picture %}
-      <figure>
-        <img src="{{ result.picture }}" alt="Your {{ side }} photo with the lines the check found">
-        <figcaption>
-          Green is the card's edge and red is the inside of its border.
-          {% if result.found %}If a line is in the wrong place, don't trust the numbers.{% endif %}
-        </figcaption>
-      </figure>
+      {% if saved %}
+        <p>
+          Your earlier {{ side }} result is still saved: left
+          {{ saved.left|floatformat:1 }}, right {{ saved.right|floatformat:1 }},
+          top {{ saved.top|floatformat:1 }} and bottom
+          {{ saved.bottom|floatformat:1 }} mm.
+        </p>
+      {% endif %}
+      {# A refused photo comes back as it was taken, to show what went wrong. #}
+      {% if result.picture %}
+        <figure>
+          <img src="{{ result.picture }}" alt="Your {{ side }} photo with the lines the check found">
+          <figcaption>A green line is the card's edge, where the check found it.</figcaption>
+        </figure>
+      {% endif %}
+    {% elif saved %}
+      <div class="measured">
+        <p class="mm top">Top <strong>{{ saved.top|floatformat:1 }}</strong> mm</p>
+        <p class="mm left">Left<br><strong>{{ saved.left|floatformat:1 }}</strong> mm</p>
+        <div class="holder">
+          <img src="{{ result.straightened }}" alt="The {{ side }}, straightened, with the lines the check found" width="828" height="1128">
+        </div>
+        <p class="mm right">Right<br><strong>{{ saved.right|floatformat:1 }}</strong> mm</p>
+        <p class="mm bottom">Bottom <strong>{{ saved.bottom|floatformat:1 }}</strong> mm</p>
+      </div>
     {% endif %}
   </div>
 </section>
-{% if swap_grades %}
-  <div id="grades" aria-live="polite" hx-swap-oob="true">
-    {% include "cards/_grades.html" %}
+{% if swap_result %}
+  <div id="result" aria-live="polite" hx-swap-oob="true">
+    {% include "cards/_check_result.html" %}
   </div>
 {% endif %}
