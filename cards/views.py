@@ -28,6 +28,7 @@ from . import (
     pricetracker,
     queries,
     readings,
+    result,
     tcgdex,
     worth,
 )
@@ -216,7 +217,8 @@ def item_page(request, pk):
     history = queries.centering_history(item)
     standards = queries.centering_standards()
     for entry in history:
-        entry["grades"] = _grades(item, dict(entry["sides"]), standards)
+        sides = dict(entry["sides"])
+        entry["result"] = _result(request, item, sides, standards)
     context = {
         "item": item,
         "form": form,
@@ -342,14 +344,74 @@ def _grades(item, sides, standards):
     return {"ceilings": ceilings, "priced": pricetracker.is_set_up()}
 
 
+def _result(request, item, sides, standards):
+    """What _result.html shows for one check, or None if nothing was measured.
+
+    sides is {"front": Centering or None, "back": the same}. Grades and the
+    grading answer take both.
+    """
+    missing = [side for side, found in sides.items() if found is None]
+    if len(missing) == len(sides):
+        return None
+    shown = {"rulers": result.rulers(sides, item.card.supertype, standards)}
+    if missing:
+        return shown | {"missing": missing[0]}
+    ceilings = grading.centering_ceilings(
+        sides["front"], sides["back"], item.card.supertype, standards
+    )
+    answers = graded.shown_unasked(
+        item, ceilings, standards, any_age=is_demo(request.user)
+    )
+    grading_part = _grading(request, ceilings, answers)
+    return shown | result.allowed(ceilings) | {"grading": grading_part}
+
+
+def _grading(request, ceilings, answers, *, form=None, problem=""):
+    """What _grading.html shows: the answer panel and the two folds under it.
+
+    answers is what graded.estimate returns, or None while there are none to
+    show. form holds other numbers for the order, once they've been sent.
+    """
+    by_company = {ceiling.company: ceiling for ceiling in ceilings}
+    context = {
+        "form": form or OrderForm(initial=asdict(worth.Order())),
+        "problem": problem,
+        "companies": [{"ceiling": ceiling} for ceiling in ceilings],
+    }
+    can_look_up = pricetracker.is_set_up() and not is_demo(request.user)
+    if answers:
+        first = answers["verdicts"][0]
+        date = answers["graded_date"]
+        context |= {
+            "headline": result.headline(first),
+            "reason": result.reason(first),
+            "graded_date": date,
+            "raw": answers["raw"],
+            "companies": [
+                {"ceiling": by_company[verdict.company], "verdict": verdict}
+                for verdict in answers["verdicts"]
+            ],
+        }
+        if date and can_look_up and graded.are_old(date):
+            context["button"] = "Get new prices"
+    elif not (form and form.errors):
+        # The demo's button needs no key: it can only say why there's nothing.
+        if pricetracker.is_set_up() or is_demo(request.user):
+            context["button"] = "Show graded prices"
+        else:
+            context["not_set_up"] = True
+    return context
+
+
 @login_required
 @require_POST  # a lookup costs credits, so a link alone mustn't start one
 def graded_prices(request, pk):
-    """Whether grading is worth it for one check's card, with the graded prices.
+    """The answer panel and the folds under it, for one check's card.
 
-    Prices are looked up only if none are saved and fresh, so posting other
-    numbers for the order costs nothing. Problems are still a 200, because HTMX
-    doesn't display error responses.
+    "Show graded prices" and "Get new prices" send no numbers, and only they can
+    spend credits, when no saved prices are fresh. Recalculate sends the numbers
+    for the order, and uses the saved prices. Problems are still a 200, because
+    HTMX doesn't display error responses.
     """
     item = get_object_or_404(queries.user_items(request.user), pk=pk)
     visit = _visit(request)
@@ -359,39 +421,50 @@ def graded_prices(request, pk):
     sides = {
         name: queries.saved_centering(check, name) for name in CenteringCheck.SIDES
     }
-    standards = queries.centering_standards()
-    grades = _grades(item, sides, standards)
-    if not grades or "ceilings" not in grades:
+    if None in sides.values():
         raise Http404("That check doesn't have both sides.")
+    standards = queries.centering_standards()
+    ceilings = grading.centering_ceilings(
+        sides["front"], sides["back"], item.card.supertype, standards
+    )
 
-    # The button sends no numbers, so it gets the defaults.
-    sent = request.POST if "cards" in request.POST else asdict(worth.Order())
-    form = OrderForm(sent)
-    context = {"item": item, "visit": visit, "form": form, "sample": check.is_sample}
-    try:
+    answers, form, problem = None, None, ""
+    if "cards" in request.POST:
+        form = OrderForm(request.POST)
         if form.is_valid():
-            context |= graded.estimate(
+            order = worth.Order(**form.cleaned_data)
+            answers = graded.recalculate(item, ceilings, standards, order)
+        else:
+            problem = "Check the numbers below."
+    else:
+        try:
+            answers = graded.estimate(
                 item,
-                grades["ceilings"],
+                ceilings,
                 standards,
-                worth.Order(**form.cleaned_data),
+                worth.Order(),
                 may_look_up=not is_demo(request.user),
             )
-    except pricetracker.NotSetUp:
-        context["problem"] = "Graded prices aren't set up."
-    except graded.NoDemoLookups:
-        context["problem"] = (
-            "The demo doesn't look up graded prices. Sign up to see them."
-        )
-    except pricetracker.OutOfCredits:
-        context["problem"] = (
-            "Today's graded price lookups are used up. Try again tomorrow."
-        )
-    except (pricetracker.PriceTrackerError, tcgdex.TCGdexError):
-        context["problem"] = (
-            "Couldn't get graded prices just now. Try again in a minute."
-        )
-    return render(request, "cards/_graded_prices.html", context)
+        except pricetracker.NotSetUp:
+            problem = "Graded prices aren't set up."
+        except graded.NoDemoLookups:
+            problem = "The demo doesn't look up graded prices. Sign up to see them."
+        except pricetracker.OutOfCredits:
+            problem = "Today's graded price lookups are used up. Try again tomorrow."
+        except (pricetracker.PriceTrackerError, tcgdex.TCGdexError):
+            problem = "Couldn't get graded prices just now. Try again in a minute."
+        if problem:
+            # What was on the page stays there.
+            answers = graded.shown_unasked(
+                item, ceilings, standards, any_age=is_demo(request.user)
+            )
+    context = {
+        "item": item,
+        "visit": visit,
+        "thin_top": item.card.supertype in grading.THIN_TOP,
+        "grading": _grading(request, ceilings, answers, form=form, problem=problem),
+    }
+    return render(request, "cards/_grading.html", context)
 
 
 def _visit(request):

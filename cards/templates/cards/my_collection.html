@@ -29,11 +29,11 @@
         {% endif %}
         {% if sample_items %}
           <li>
-            Is grading worth it? Tap "Show graded prices" on
+            Is grading worth it? Open
             {% for item in sample_items %}
-              <a href="{% url 'item' item.pk %}#checks">{{ item.card.name }}</a>{% if forloop.revcounter == 2 %} or{% elif not forloop.last %},{% endif %}
+              <a href="{% url 'item' item.pk %}#checks">{{ item.card.name }}</a>{% if forloop.revcounter == 2 %} and{% elif not forloop.last %},{% endif %}
             {% endfor %}
-            <small>(sample numbers)</small>.
+            to see <small>(sample numbers)</small>.
           </li>
         {% endif %}
       </ul>

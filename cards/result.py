@@ -1,0 +1,187 @@
+"""The words and rulers that show one check's result.
+
+It turns a check's ratios, grades and grading answers into what the pages show,
+so that both pages say the same thing and it can be tested without one. Nothing
+is measured or judged here, and nothing touches the database.
+"""
+
+from dataclasses import dataclass
+from itertools import groupby
+
+from django.template.defaultfilters import floatformat
+
+from . import grading, worth
+from .models import GradingCompany
+
+# A ruler runs from 50/50 to here. No front limit is looser than 75/25, and back
+# limits go much further.
+SCALE_END = {"front": 75, "back": 100}
+# (the ratio judged, the ratio shown, its name)
+WAYS = (
+    ("left_right", "left_to_right", "left to right"),
+    ("top_bottom", "top_to_bottom", "top to bottom"),
+)
+
+
+@dataclass(frozen=True)
+class Block:
+    """The part of a ruler that ends at a grade's limit."""
+
+    label: str  # "10", or "9, 8 or 7" for grades that share a limit
+    width: float  # percent of the ruler
+    shade: int  # 10, 9, 8 or 7, which picks its color
+
+
+@dataclass(frozen=True)
+class Ruler:
+    """One ratio, and where it falls among PSA's limits."""
+
+    title: str
+    ratio: str  # such as "52.2/47.8"
+    judged: bool  # False for the top and bottom of a thin-topped front
+    mark: float = 0  # percent from the left, where the card's line goes
+    blocks: tuple = ()
+    rest: float = 0  # percent past the last block
+
+
+def rulers(sides, supertype, standards):
+    """A Ruler for each ratio of the sides that were measured.
+
+    sides is {"front": Centering or None, "back": the same}, and standards every
+    CenteringStandard. The blocks are PSA's.
+    """
+    found = []
+    for side, centering in sides.items():
+        if centering is None:
+            continue
+        end = SCALE_END[side]
+        blocks, rest = _blocks(side, standards)
+        for judged_name, shown_name, way in WAYS:
+            title = f"{side.capitalize()}, {way}"
+            ratio = getattr(centering, shown_name).replace(" ", "")
+            thin_top = supertype in grading.THIN_TOP
+            if thin_top and side == "front" and way == "top to bottom":
+                found.append(Ruler(title, ratio, judged=False))
+                continue
+            # To one decimal, as it's shown and judged.
+            larger = round(getattr(centering, judged_name), 1)
+            mark = _percent(min(larger, end) - 50, end)
+            found.append(Ruler(title, ratio, True, mark, blocks, rest))
+    return found
+
+
+def _blocks(side, standards):
+    """(a side's Blocks, the percent left over)."""
+    ladder = sorted(
+        (s for s in standards if s.company == GradingCompany.PSA),
+        key=lambda s: s.grade,
+        reverse=True,
+    )
+    end = SCALE_END[side]
+    blocks, reached = [], 50
+    for limit, sharing in groupby(ladder, key=lambda s: getattr(s, f"{side}_limit")):
+        grades = [standard.grade for standard in sharing]
+        upto = min(float(limit), end)
+        if upto <= reached:
+            continue
+        names = [_number(grade) for grade in grades]
+        label = names[-1]
+        if len(names) > 1:
+            label = f"{', '.join(names[:-1])} or {label}"
+        shade = max(7, int(grades[len(grades) // 2]))
+        blocks.append(Block(label, _percent(upto - reached, end), shade))
+        reached = upto
+    return tuple(blocks), _percent(end - reached, end)
+
+
+def _percent(points, end):
+    """So many ratio points as a share of a ruler that runs from 50 to end."""
+    return round(100 * points / (end - 50), 2)
+
+
+def allowed(ceilings):
+    """What the centering allows, from grading.centering_ceilings' answer.
+
+    PSA leads, with its reason when it's held back, and the others follow.
+    """
+    psa, others = ceilings[0], ceilings[1:]
+    if psa.grade is None:
+        heading = f"Centering is below a {psa.company} {_number(psa.lowest)}"
+    else:
+        heading = f"Centering allows a {short(psa)}"
+    return {
+        "heading": heading,
+        "held_by": psa.held_by,
+        "others": _others(others, all_top=not any(c.held_by for c in ceilings)),
+        "short": short(psa),
+    }
+
+
+def short(ceiling):
+    """"PSA 9", or "below PSA 7"."""
+    if ceiling.grade is None:
+        return f"below {ceiling.company} {_number(ceiling.lowest)}"
+    return f"{ceiling.company} {_number(ceiling.grade)}"
+
+
+def _others(ceilings, all_top):
+    """The other companies' grades in one sentence."""
+    if not ceilings:
+        return ""
+    if all_top:
+        return _and([short(c) for c in ceilings]) + " too."
+    phrases = [
+        f"{c.company} less than {worth.a_grade(c.lowest)}"
+        if c.grade is None
+        else f"{c.company} {worth.a_grade(c.grade)}"
+        for c in ceilings
+    ]
+    phrases[0] = phrases[0].replace(" ", " allows ", 1)
+    return _and(phrases) + "."
+
+
+def _and(phrases):
+    if len(phrases) < 2:
+        return "".join(phrases)
+    return f"{', '.join(phrases[:-1])} and {phrases[-1]}"
+
+
+def headline(verdict):
+    """A Verdict's answer, in the words My Collection uses for its notes."""
+    if verdict.answer == worth.WORTH_IT:
+        return f"Worth grading at {verdict.company}"
+    if verdict.answer.startswith(worth.ONLY_IF):
+        grade = _number(verdict.grades[0].grade)
+        return f"Only worth it as a {verdict.company} {grade}"
+    if verdict.answer == worth.NOT_WORTH_IT:
+        return "Not worth grading"
+    return verdict.answer  # "Too close to call" or "Can't say"
+
+
+def reason(verdict):
+    """One sentence on why a Verdict is what it is."""
+    if verdict.answer == worth.CANT_SAY:
+        return verdict.why
+    allowed_grade = verdict.grades[0]
+    top = f"{verdict.company} {_number(allowed_grade.grade)}"
+    if verdict.answer == worth.NOT_WORTH_IT:
+        return f"Even a {top} {_makes(allowed_grade)} next to selling it raw."
+    lower = verdict.grades[1]
+    first = f"A {top} {_makes(allowed_grade)} next to selling it raw"
+    second = f"a {verdict.company} {_number(lower.grade)}"
+    if verdict.answer == worth.WORTH_IT:
+        return f"{first}, and {second} {_makes(lower)}."
+    if verdict.answer == worth.TOO_CLOSE:
+        return f"{first}, but {second} is close to breaking even: it {_makes(lower)}."
+    return f"{first}, but {second} {_makes(lower)}."
+
+
+def _makes(graded):
+    """"gains $1,285.59" or "loses $24.10"."""
+    way = "loses" if graded.gain < 0 else "gains"
+    return f"{way} ${floatformat(graded.amount, '2g')}"
+
+
+def _number(grade):
+    """10.0 as "10", and 9.5 as "9.5"."""
+    return f"{grade.normalize():f}"

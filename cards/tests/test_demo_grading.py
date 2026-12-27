@@ -80,6 +80,16 @@ def tap(client, check):
     return " ".join(response.content.decode().split())
 
 
+def card_page(client, check):
+    url = reverse("item", args=[check.item_id])
+    return " ".join(client.get(url).content.decode().split())
+
+
+def headline(page):
+    """The answer the newest check's panel leads with."""
+    return page.split('class="verdict">')[1].split("</p>")[0]
+
+
 def age_the_lookups(days):
     then = timezone.localdate() - datetime.timedelta(days=days)
     GradedPriceLookup.objects.update(date=then)
@@ -171,22 +181,24 @@ def test_each_demo_gets_its_own_copy_of_the_checks(client, three_cards):
     assert checks(sample_owner()).count() == 3
 
 
-def test_the_three_cards_give_three_different_answers(client, three_cards):
+def test_the_three_cards_show_three_different_answers_without_a_tap(
+    client, three_cards
+):
     load()
     visitor = start_demo(client)
+    three_cards.calls.clear()
 
-    best = {}
-    for check in checks(visitor):
-        page = tap(client, check)
-        # The first company listed is the best one.
-        first = page.split("<strong>", 2)[2].split("</strong>")[0]
-        best[check.item.card.name] = first
-
-    assert best == {
-        "Rayquaza ex": "PSA: Worth it",
-        "Pikachu ex": "PSA: Only if it gets a 10",
-        "Umbreon VMAX": "PSA: Not worth it",
+    said = {
+        check.item.card.name: headline(card_page(client, check))
+        for check in checks(visitor)
     }
+
+    assert said == {
+        "Rayquaza ex": "Worth grading at PSA",
+        "Pikachu ex": "Only worth it as a PSA 10",
+        "Umbreon VMAX": "Not worth grading",
+    }
+    assert three_cards.calls == []
 
 
 def test_the_demos_collection_marks_two_of_the_three(client, three_cards):
@@ -214,13 +226,12 @@ def test_a_demo_sees_old_saved_prices_and_never_looks_up(
     settings.PRICE_TRACKER_API_KEY = ""  # saved prices need none
 
     check = checks(visitor).first()
-    item_page = client.get(reverse("item", args=[check.item_id])).content.decode()
-    page = tap(client, check)
+    page = card_page(client, check)
 
-    assert "Show graded prices" in item_page
     then = timezone.localdate() - datetime.timedelta(days=40)
-    assert f"Graded prices as of {then:%b} {then.day}, {then.year}." in page
+    assert f"Graded prices from {then:%b} {then.day}, {then.year}" in page
     assert "$6,250.00" in page
+    assert "Show graded prices" not in page and "Get new prices" not in page
     assert three_cards.calls == [] and fake_tcgdex.calls == []
 
 
@@ -236,18 +247,22 @@ def test_a_demo_with_nothing_saved_says_it_cant_look_up(client, three_cards):
     assert three_cards.calls == []
 
 
-def test_sample_numbers_are_labelled_wherever_they_show(client, three_cards):
+def test_sample_numbers_keep_their_tag(client, three_cards):
     load()
     visitor = start_demo(client)
     check = checks(visitor).first()
+    tag = 'class="sample-tag">Sample</span>'
 
-    page = client.get(reverse("item", args=[check.item_id])).content.decode()
+    page = card_page(client, check)
+    assert page.count(tag) == 1
 
-    assert "<mark>Sample numbers</mark>" in page
-    assert "<mark>Sample numbers</mark>" in tap(client, check)
+    saved_check(check.item, front=borders(), back=borders())
+    page = card_page(client, check)
 
-    real = saved_check(check.item, front=borders(), back=borders())
-    assert "Sample numbers" not in tap(client, real)
+    # Only the folded sample check has it, not the real one now shown in full.
+    newest, older = page.split('<details class="fold older', 1)
+    assert tag not in newest
+    assert tag in older.split("</summary>")[0]
 
 
 def test_the_demos_collection_links_to_the_three_cards(client, three_cards):
@@ -256,7 +271,8 @@ def test_the_demos_collection_links_to_the_three_cards(client, three_cards):
 
     page = client.get(reverse("my_collection")).content.decode()
 
-    assert "Is grading worth it?" in page and "(sample numbers)" in page
+    assert "Is grading worth it? Open" in page and "(sample numbers)" in page
+    assert "Show graded prices" not in page
     for check in checks(visitor):
         assert f'href="{reverse("item", args=[check.item_id])}#checks"' in page
         assert 'id="checks"' in client.get(

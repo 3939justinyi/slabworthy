@@ -75,6 +75,24 @@ This is a portfolio project and the owner needs to be able to explain every file
   gets" make a note. No note when the graded prices are over 30 days old, and
   opening the collection never looks anything up. It takes four queries however
   many entries there are
+- A check's result is one block (`cards/_result.html`): what the centering
+  allows at PSA, with PSA's reason when it's held back, then the other
+  companies; a ruler for each ratio; the answer panel; each company's numbers
+  and the order form, folded (`cards/_grading.html`); and the label. A ruler's
+  blocks are PSA's limits from `CenteringStandard`, and grades with one limit
+  share a block. Front rulers run from 50/50 to 75/25 and back ones to 100/0.
+  A Trainer or Energy front has no blocks top to bottom and says so. A check with
+  one side shows its two rulers only
+- A card's page shows its newest check in full and folds each older one to a line
+- The answer panel leads with the first company's answer, in the words My
+  Collection's notes use, and one sentence why. With graded prices from the last
+  30 days it shows without a tap, so the page and the note agree; over a week old
+  they also get "Get new prices". With none, or older, there's "Show graded
+  prices". Only those two buttons may spend credits: opening a page and
+  Recalculate never look anything up. Demo accounts see saved prices of any age
+  and get no "Get new prices"
+- `cards/result.py`: the words and ruler widths of a result, from ratios, grades
+  and verdicts already worked out. No database code, and it judges nothing
 - `cards/queries.py`: every read of a user's collection
 - `cards/collection.py`: every change to a user's collection
 - `cards/demo.py`: sample collection and demo accounts. Load or refresh it with
@@ -99,11 +117,11 @@ This is a portfolio project and the owner needs to be able to explain every file
   `httpx2` library under `anthropic`, and empties the API keys)
 - `cards/pricetracker.py`: the only code that calls Pokémon Price Tracker, for
   graded prices. A lookup costs 2 of 100 credits a day
-- `cards/graded.py`: the grading answers, for a card's page (`estimate`) and for
-  My Collection's notes (`add_grading_notes`), judged by one function. It also
-  decides when a graded price lookup is worth making: saved prices are reused for
-  7 days. Demo accounts never cause one, and their card pages show saved prices
-  of any age
+- `cards/graded.py`: the grading answers, for the two buttons (`estimate`), a
+  page as it opens (`shown_unasked`), Recalculate (`recalculate`) and My
+  Collection's notes (`add_grading_notes`), all judged by one function. Only
+  `estimate` may look anything up: saved prices are reused for 7 days, and demo
+  accounts never cause a lookup
 - `cards/worth.py`: the rules for whether grading is worth it. No database or
   network code
 - `cards/claude.py`: the only code that calls Claude. It reads what's printed on

@@ -3,7 +3,7 @@
 <div class="label-field">
   {% csrf_token %}
   <input type="hidden" name="visit" value="{{ visit }}">
-  <label>Label (optional): which copy is this?
+  <label><span>Which copy is this? (optional)</span>
     <input type="text" name="label" value="{{ label }}" maxlength="{{ label_length }}"
            placeholder="e.g. the one in the blue sleeve" autocomplete="off"
            enterkeyhint="done"

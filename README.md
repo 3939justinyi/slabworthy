@@ -158,8 +158,8 @@ The answer is the first of these that applies
   holds metadata such as a location
   ([`cards/tests/test_pictures.py`](cards/tests/test_pictures.py)).
 - **A demo of the grading answer that costs nothing per visitor.** Three sample
-  cards come with a centering check whose numbers are made up, and labelled
-  "Sample numbers" wherever they show. `load_sample_collection` saves their
+  cards come with a centering check whose numbers are made up, and tagged
+  "Sample" where they show. `load_sample_collection` saves their
   graded prices, and demo accounts see those, with the date, however old.
 - **Login limit behind a proxy.** On Railway every request arrives from the
   proxy, so limiting by the connecting address would lump all visitors together.
@@ -167,8 +167,8 @@ The answer is the first of these that applies
   address pair, so a stranger guessing passwords can't lock you out
   ([`cards/security.py`](cards/security.py)).
 - **Spending 100 credits a day.** A graded price lookup costs 2, so one happens
-  only when someone taps the button, or for four sample cards in the daily
-  job. Its answer is reused for a week (including "nothing found"), one answer
+  only when someone taps "Show graded prices" or "Get new prices", or for four
+  sample cards in the daily job. Its answer is reused for a week (including "nothing found"), one answer
   serves every variant sharing a TCGplayer product, and demo accounts never cause
   one ([`cards/graded.py`](cards/graded.py)).
 - **The right printing's price.** The price API's main figures cover one printing

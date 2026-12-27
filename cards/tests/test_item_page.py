@@ -90,8 +90,10 @@ def test_past_checks_are_listed_newest_first(client, item):
 
     places = [page.index(f'value="{name} one"') for name in ("new", "middle", "old")]
     assert places == sorted(places)
-    assert "66.7 / 33.3" in page
-    assert "not measured" in page  # none of them has a back
+    assert "66.7/33.3" in page
+    # None of them has a back.
+    assert "check again with both the front and back photos" in page
+    assert page.count("front only</span>") == 2  # the two folded ones
 
 
 def test_another_entrys_checks_are_not_listed(client, user, item):

@@ -180,9 +180,9 @@ def test_the_sample_photos_get_the_real_check_and_a_grading_answer(client, visit
     answer = client.post(
         reverse("graded_prices", args=[item.pk]), {"visit": str(visit)}
     )
-    assert "Graded prices as of" in shown(answer)
+    assert "Graded prices from" in shown(answer)
     assert "$12.00" in shown(answer)
-    assert "Sample numbers" not in shown(answer)
+    assert "sample-tag" not in shown(client.get(reverse("item", args=[item.pk])))
 
 
 # Its graded prices.

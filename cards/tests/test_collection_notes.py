@@ -134,7 +134,7 @@ def test_the_cards_page_says_the_same(client, user, prices, answer):
 
     response = client.post(reverse("graded_prices", args=[item.pk]), {"visit": visit})
 
-    first = response.context["verdicts"][0]
+    first = response.context["grading"]["companies"][0]["verdict"]
     assert (first.company, first.answer) == ("PSA", answer)
     assert bool(notes(client, "list")) == (answer != "Too close to call")
 

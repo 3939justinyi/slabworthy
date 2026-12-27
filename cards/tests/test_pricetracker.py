@@ -335,7 +335,7 @@ def test_prices_are_shown_at_the_grade_and_the_next_one_down(client, item, track
     assert "Beckett 9: no sales found" in page
     assert "TAG 10: no sales found" in page
     assert "TAG 9: no sales found" in page
-    assert f"Graded prices as of {today_shown()}." in page
+    assert f"Graded prices from {today_shown()}" in page
     assert "It's an estimate" in page
 
 
@@ -467,7 +467,8 @@ def test_a_card_under_every_lowest_grade_spends_nothing(client, item, tracker):
 
     page = tap(client, item, bad)
 
-    assert page.count("below the lowest grade checked here") == 3
+    # Once for each company, and once in the answer panel.
+    assert page.count("below the lowest grade checked here") == 4
     assert tracker.calls == []
 
 
@@ -543,7 +544,7 @@ def test_a_card_that_isnt_near_mint_cant_be_judged(client, item, tracker):
 
     page = tap(client, item)
 
-    assert page.count("Can&#x27;t say") == 3
+    assert page.count("Can&#x27;t say") == 4  # each company, and the panel
     assert "isn&#x27;t marked Near Mint" in page
     assert "PSA 10: $40.50" in page
     assert "Gains" not in page and "Loses" not in page
@@ -556,7 +557,7 @@ def test_a_card_with_no_raw_price_cant_be_judged(client, item, tracker, fake_tcg
 
     page = tap(client, item)
 
-    assert page.count("There&#x27;s no raw price") == 3
+    assert page.count("There&#x27;s no raw price") == 4
     assert "No raw price." in page
 
 
@@ -595,7 +596,8 @@ def test_numbers_that_make_no_sense_are_refused(client, item, tracker):
     page = tap_with(client, item, check, cards=0, selling_fee=101)
 
     assert "Cards in the order: " in page and "Selling fee (%): " in page
-    assert "PSA 10" not in page
+    assert "Check the numbers below." in page
+    assert "$40.50" not in page and 'class="verdict"' not in page
     assert tracker.calls == []
 
 

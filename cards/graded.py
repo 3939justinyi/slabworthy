@@ -1,11 +1,12 @@
 """The grading answers for cards in a collection, spending as few credits as it can.
 
-estimate() answers for a card's own page. Saved graded prices are reused for a
-week; only when there are none, or they're older, is the card looked up again, by
-way of TCGdex for its TCGplayer product ID. add_grading_notes() marks the cards worth
-grading in My Collection from what's already saved, and never looks anything up.
-Both judge with _verdicts, so they can't disagree, and the rules are in
-cards/worth.py.
+estimate() answers when a button on a card's page is tapped. Saved graded prices
+are reused for a week; only when there are none, or they're older, is the card
+looked up again, by way of TCGdex for its TCGplayer product ID. The rest never
+look anything up: shown_unasked() answers as that page opens, recalculate() tries
+other numbers, and add_grading_notes() marks the cards worth grading in My
+Collection. All of them judge with _verdicts, so they can't disagree, and the
+rules are in cards/worth.py.
 """
 
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from .collection import save_graded_prices, save_price
 from .models import CenteringCheck, CollectionItem
 
 REUSE_FOR = timedelta(days=7)
-NOTE_PRICES_FOR = timedelta(days=30)  # older graded prices earn no note
+NOTE_PRICES_FOR = timedelta(days=30)  # older ones aren't judged unasked
 
 
 class NoDemoLookups(Exception):
@@ -29,16 +30,49 @@ def estimate(item, ceilings, standards, order, *, may_look_up):
     """Each company's grading verdict on this card, best first, and its prices.
 
     ceilings is what grading.centering_ceilings returned, and order a
-    worth.Order. Changing the order costs nothing: the saved prices are reused.
-    Raises NoDemoLookups, or what pricetracker and tcgdex raise.
+    worth.Order. Raises NoDemoLookups, or what pricetracker and tcgdex raise.
     """
     wanted = _wanted_grades(ceilings, standards)
-    if not any(wanted.values()):
-        date, prices = None, {}  # nothing to price, so nothing to look up
-    else:
+    date = None  # with nothing to price, there's nothing to look up
+    if any(wanted.values()):
         date = _fresh_date(item, standards, may_look_up)
-        prices = queries.graded_prices(item.card, item.variant, date)
-    # Read after the lookup, which saves today's raw price.
+    return _answers(item, wanted, date, order)
+
+
+def shown_unasked(item, ceilings, standards, *, any_age):
+    """What a card's page says without a tap, or None if a button has to be.
+
+    Those are the answers from prices saved in the last 30 days, the ones My
+    Collection's notes go by. With any_age, which is for demo accounts, older
+    ones count too.
+    """
+    if any(_wanted_grades(ceilings, standards).values()):
+        date = queries.graded_lookup_date(item.card, item.variant)
+        if date is None:
+            return None
+        if not any_age and timezone.localdate() - date > NOTE_PRICES_FOR:
+            return None
+    return recalculate(item, ceilings, standards, worth.Order())
+
+
+def recalculate(item, ceilings, standards, order):
+    """The answers from the saved prices alone, however old they are."""
+    wanted = _wanted_grades(ceilings, standards)
+    date = None
+    if any(wanted.values()):
+        date = queries.graded_lookup_date(item.card, item.variant)
+    return _answers(item, wanted, date, order)
+
+
+def are_old(date):
+    """Whether prices from that day are due to be looked up again."""
+    return timezone.localdate() - date >= REUSE_FOR
+
+
+def _answers(item, wanted, date, order):
+    """The verdicts from the prices saved on date, with what they rest on."""
+    prices = queries.graded_prices(item.card, item.variant, date) if date else {}
+    # Read after any lookup, which saves today's raw price.
     raw = queries.latest_price(item.card, item.variant)
     verdicts = _verdicts(
         item,
@@ -96,7 +130,7 @@ def add_grading_notes(items):
             fees=fees,
             order=worth.Order(),
         )
-        item.grading_note = _note(verdicts[0])  # the company the card's page lists first
+        item.grading_note = _note(verdicts[0])  # the answer the card's page leads with
 
 
 def _note(verdict):
@@ -166,7 +200,7 @@ def _fresh_date(item, standards, may_look_up, get_card=None):
     """
     today = timezone.localdate()
     date = queries.graded_lookup_date(item.card, item.variant)
-    if date and (not may_look_up or today - date < REUSE_FOR):
+    if date and (not may_look_up or not are_old(date)):
         return date
     if not may_look_up:
         raise NoDemoLookups

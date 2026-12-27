@@ -1,0 +1,120 @@
+{# The answer panel, then each company's numbers and the order form, folded. #}
+{# The panel's buttons and Recalculate replace the whole of it. Needs item, #}
+{# visit, grading and thin_top. #}
+<div class="grading">
+  <div class="answer">
+    <p class="question">Is grading worth it?</p>
+    {% if grading.headline %}
+      <p class="verdict">{{ grading.headline }}</p>
+      <p>{{ grading.reason }}</p>
+      {% if grading.graded_date %}
+        <p class="date">Graded prices from {{ grading.graded_date|date:"M j, Y" }}</p>
+      {% endif %}
+    {% endif %}
+    {% if grading.problem %}<p class="problem" role="alert">{{ grading.problem }}</p>{% endif %}
+    {% if grading.not_set_up %}<p class="problem">Graded prices aren't set up.</p>{% endif %}
+    {% if grading.button %}
+      <form hx-post="{% url 'graded_prices' item.pk %}"
+            hx-target="closest .grading"
+            hx-swap="outerHTML"
+            hx-disabled-elt="find button">
+        {% csrf_token %}
+        <input type="hidden" name="visit" value="{{ visit }}">
+        <button type="submit">{{ grading.button }}</button>
+        <p class="uploading" aria-busy="true">Getting graded prices…</p>
+      </form>
+    {% endif %}
+  </div>
+
+  <details class="fold">
+    <summary>Each company's numbers</summary>
+    {% if grading.headline %}
+      <p>
+        An estimate, compared with selling this {{ item.get_variant_display }}
+        card raw.
+        {% if grading.raw %}
+          Raw price ${{ grading.raw.price_usd|floatformat:"2g" }}, as of {{ grading.raw.date|date:"M j, Y" }}.
+        {% else %}
+          No raw price.
+        {% endif %}
+      </p>
+    {% endif %}
+    {% for company in grading.companies %}
+      {% with verdict=company.verdict %}
+        {% if verdict %}
+          <p class="company">
+            <strong>{{ verdict.company }}: {{ verdict.answer }}</strong>
+            {% if verdict.why %}<br>{{ verdict.why }}{% endif %}
+          </p>
+        {% endif %}
+        <p{% if not verdict %} class="company"{% endif %}>{{ company.ceiling }}</p>
+        {% if verdict.level %}
+          <p><small>{{ verdict.level.service_level }} service, ${{ verdict.level.fee|floatformat:"2g" }} fee</small></p>
+        {% endif %}
+        {% if verdict.grades %}
+          <ul>
+            {% for row in verdict.grades %}
+              <li>
+                {{ verdict.company }} {{ row.grade.normalize }}:
+                {% if row.price is None %}
+                  no sales found
+                  {% if row.break_even is not None %}
+                    <br>
+                    <small>To break even it would have to sell for ${{ row.break_even|floatformat:"2g" }} ({{ row.break_even_level.service_level }} service, ${{ row.break_even_level.fee|floatformat:"2g" }} fee).</small>
+                  {% endif %}
+                {% else %}
+                  ${{ row.price|floatformat:"2g" }}
+                  <small>from {{ row.sales }} sale{{ row.sales|pluralize }}{% if row.few_sales %}, fewer than 3, so don't rely on it{% endif %}</small>
+                  {% if row.gain is not None %}
+                    <br>
+                    <strong>{% if row.gain < 0 %}Loses{% else %}Gains{% endif %} ${{ row.amount|floatformat:"2g" }}</strong>
+                  {% endif %}
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
+    {% endfor %}
+    {% if grading.headline %}
+      <p>
+        <small>
+          It's an estimate: the grade depends on corners, edges and surface as
+          well as centering, and prices move. Sales are from eBay and Fanatics
+          Collect, by way of Pokémon Price Tracker.
+        </small>
+      </p>
+    {% endif %}
+    {% include "cards/_grade_notes.html" %}
+  </details>
+
+  {# Saved prices are reused, so trying other numbers costs no lookup. #}
+  {% if grading.headline or grading.form.errors %}
+    <details class="fold"{% if grading.form.is_bound %} open{% endif %}>
+      <summary>Cards, shipping and selling fee</summary>
+      <form hx-post="{% url 'graded_prices' item.pk %}"
+            hx-target="closest .grading"
+            hx-swap="outerHTML"
+            hx-disabled-elt="find button">
+        {% csrf_token %}
+        <input type="hidden" name="visit" value="{{ visit }}">
+        {% for field in grading.form %}
+          {% for error in field.errors %}<p><mark>{{ field.label }}: {{ error }}</mark></p>{% endfor %}
+        {% endfor %}
+        <label>
+          {{ grading.form.cards.label }}
+          <input type="number" name="cards" value="{{ grading.form.cards.value }}" min="1" max="1000" step="1" required>
+        </label>
+        <label>
+          {{ grading.form.shipping.label }}
+          <input type="number" name="shipping" value="{{ grading.form.shipping.value }}" min="0" max="10000" step="0.01" required>
+        </label>
+        <label>
+          {{ grading.form.selling_fee.label }}
+          <input type="number" name="selling_fee" value="{{ grading.form.selling_fee.value }}" min="0" max="100" step="0.01" required>
+        </label>
+        <button type="submit" class="secondary outline">Recalculate</button>
+      </form>
+    </details>
+  {% endif %}
+</div>

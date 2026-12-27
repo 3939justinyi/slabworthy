@@ -45,28 +45,28 @@
     </form>
   </details>
 
+  {# The newest check is shown in full, and each older one is folded to a line. #}
   <h2 id="checks">Past centering checks</h2>
-  {% if history %}{% include "cards/_grade_notes.html" %}{% endif %}
   {% for entry in history %}
-    <article>
-      <p><strong>{{ entry.check.checked_at|date:"M j, Y" }}</strong></p>
-      {% if entry.check.is_sample %}
-        <p><mark>Sample numbers</mark> They weren't measured from photos.</p>
-      {% endif %}
-      {% for side, found in entry.sides %}
-        <p>
-          {{ side|capfirst }}:
-          {% if found %}
-            <br>Left to right <strong>{{ found.left_to_right }}</strong>
-            <br>Top to bottom <strong>{{ found.top_to_bottom }}</strong>
-          {% else %}
-            not measured
-          {% endif %}
-        </p>
-      {% endfor %}
-      {% include "cards/_grades.html" with grades=entry.grades past=True visit=entry.check.visit %}
+    {% if forloop.first %}
+      <p class="check-line">
+        <span>{{ entry.check.checked_at|date:"M j, Y" }}</span>
+        {% if entry.check.is_sample %}<span class="sample-tag">Sample</span>{% endif %}
+      </p>
+      {% include "cards/_result.html" with shown=entry.result past=True visit=entry.check.visit %}
       {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
-    </article>
+    {% else %}
+      <details class="fold older{% if forloop.counter == 2 %} first-older{% endif %}">
+        <summary>
+          <span class="line">{{ entry.check.checked_at|date:"M j, Y" }}{% if entry.check.label %}, {{ entry.check.label }}{% endif %}{% if entry.result.short %}, <span class="nowrap">{{ entry.result.short }}</span>{% elif entry.result.missing == "back" %}, front only{% elif entry.result.missing == "front" %}, back only{% endif %}</span>
+          {% if entry.check.is_sample %}<span class="sample-tag">Sample</span>{% endif %}
+        </summary>
+        <div class="older-check">
+          {% include "cards/_result.html" with shown=entry.result past=True visit=entry.check.visit %}
+          {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
+        </div>
+      </details>
+    {% endif %}
   {% empty %}
     <p>None yet.</p>
   {% endfor %}

@@ -1,0 +1,38 @@
+{# One check's result: what the centering allows, a ruler for each ratio, and #}
+{# whether grading is worth it. With one side measured it's that side's rulers #}
+{# and what's still needed. Needs shown, item and visit. past is set for a #}
+{# check in the history, which can't take another photo. #}
+<section class="result">
+  {% if shown.heading %}
+    <h2>{{ shown.heading }}</h2>
+    {% if shown.held_by %}<p class="held">{{ shown.held_by }}</p>{% endif %}
+    <p>{{ shown.others }} The tall line is your card, and the blocks are PSA's limits.</p>
+  {% elif past %}
+    <p>To see what the centering allows, check again with both the front and back photos.</p>
+  {% else %}
+    <p>Add the {{ shown.missing }} photo too, to see what the centering allows.</p>
+  {% endif %}
+  {% for ruler in shown.rulers %}
+    <div class="ruler">
+      <p><span>{{ ruler.title }}</span><strong>{{ ruler.ratio }}</strong></p>
+      {% if ruler.judged %}
+        {# The picture of the ratio above, which says it in words. #}
+        <div class="scale" aria-hidden="true">
+          <div class="blocks">
+            {% for block in ruler.blocks %}<span class="b{{ block.shade }}" style="width: {{ block.width }}%">{{ block.label }}</span>{% endfor %}
+          </div>
+          <span class="mark" style="left: {{ ruler.mark }}%"></span>
+        </div>
+      {% else %}
+        <div class="scale">
+          <div class="blocks unjudged">Not judged on {{ item.card.get_supertype_display }} cards</div>
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% if shown.grading %}
+  <div aria-live="polite">
+    {% include "cards/_grading.html" with grading=shown.grading %}
+  </div>
+{% endif %}
