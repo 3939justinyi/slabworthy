@@ -279,7 +279,8 @@ def test_each_answers_words(verdict, headline, sentence):
         (
             {("PSA", "10"): 600},
             "Can't say",
-            "No sales were found for a 9.",
+            "No sales were found for a PSA 9. One would have to sell for $180.68 "
+            "to break even, and this card sells for $100.00 raw.",
         ),
     ],
 )

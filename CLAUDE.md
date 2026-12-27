@@ -86,7 +86,15 @@ This is a portfolio project and the owner needs to be able to explain every file
   share a block. Front rulers run from 50/50 to 75/25 and back ones to 100/0.
   A Trainer or Energy front has no blocks top to bottom and says so. A check with
   one side shows its two rulers only
-- A card's page shows its newest check in full and folds each older one to a line
+- A card's page: the picture beside its name, set, condition, copies and price,
+  then "Check this card", "Past checks", and Edit and Remove last. Under the
+  price is the note My Collection shows (`cards/_card_note.html`), which jumps to
+  the answer it's from. A tap on that page's self check or price buttons swaps
+  the note too, told apart from the check page by `HX-Current-URL`. The newest
+  check is shown in full and each older one folded to a line; if the newest has
+  one side only, the newest full one is left open
+- When "Can't say" is for lack of sales, the panel names the company and grade
+  and the price it would have to sell for to break even
 - The self check (`cards/_self_check.html`): corners, edges and surface, asked
   once a check has both sides, sample checks too. Each tap posts that check's
   form, saves the answers on `CenteringCheck` and swaps the answer panel. It

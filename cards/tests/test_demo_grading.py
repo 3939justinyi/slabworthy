@@ -2,6 +2,7 @@
 
 import copy
 import datetime
+import re
 from decimal import Decimal
 
 import pytest
@@ -271,7 +272,11 @@ def test_the_demos_collection_links_to_the_three_cards(client, three_cards):
 
     page = client.get(reverse("my_collection")).content.decode()
 
-    assert "Is grading worth it? Open" in page and "(sample numbers)" in page
+    words = " ".join(re.sub(r"<[^>]+>", "", page).split())
+    assert (
+        "Is grading worth it? Open Pikachu ex, Rayquaza ex or Umbreon VMAX, answer "
+        "the three questions and watch the answer change (sample numbers)." in words
+    )
     assert "Show graded prices" not in page
     for check in checks(visitor):
         assert f'href="{reverse("item", args=[check.item_id])}#checks"' in page

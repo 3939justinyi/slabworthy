@@ -3,29 +3,58 @@
 {% block title %}{{ item.card.name }}{% endblock %}
 
 {% block content %}
-  <p><a href="{{ next }}">← My Collection</a></p>
-  <h1>{{ item.card.name }}</h1>
-  {% if item.card.image_url %}
-    <img src="{{ item.card.image_url }}/high.webp" alt="{{ item.card.name }}" width="300" height="413">
-  {% else %}
-    <p><em>No image</em></p>
-  {% endif %}
-  <p>
-    {{ item.card.set_name }} · #{{ item.card.number }}{% if item.card.rarity %} · {{ item.card.rarity }}{% endif %}<br>
-    {{ item.get_variant_display }} · {{ item.get_condition_display }}<br>
-    Quantity: {{ item.quantity }}<br>
-    {% if item.price is None %}
-      No price<br>
+  <p class="trail"><a href="{{ next }}">← My Collection</a></p>
+
+  <section class="card-top">
+    {% if item.card.image_url %}
+      <img src="{{ item.card.image_url }}/high.webp" alt="{{ item.card.name }}" width="245" height="337">
     {% else %}
-      ${{ item.price|floatformat:"2g" }} each <small>as of {{ item.price_date|date:"M j, Y" }}</small><br>
+      <span class="no-image">No image</span>
     {% endif %}
-    Added {{ item.added_at|date:"M j, Y" }}
-  </p>
-  {% if item.notes %}<p>{{ item.notes|linebreaksbr }}</p>{% endif %}
+    <div>
+      <h1>{{ item.card.name }}</h1>
+      <p>{{ item.card.set_name }} {{ item.card.number }}, {{ item.variant_words }}<br>{{ item.get_condition_display }}, {{ item.quantity }} cop{{ item.quantity|pluralize:"y,ies" }}</p>
+      {% if item.price is None %}
+        <p class="price">No price</p>
+      {% else %}
+        <p class="price">${{ item.price|floatformat:"2g" }}{% if item.quantity > 1 %} <small>each</small>{% endif %}</p>
+        <p>as of {{ item.price_date|date:"M j, Y" }}</p>
+      {% endif %}
+      {% include "cards/_card_note.html" %}
+    </div>
+  </section>
+  {% if item.notes %}<p class="own-notes">{{ item.notes|linebreaksbr }}</p>{% endif %}
 
-  <p><a href="{% url 'centering' item.pk %}?next={{ next|urlencode:'' }}" role="button">Check centering</a></p>
+  <a class="take" href="{% url 'centering' item.pk %}?next={{ next|urlencode:'' }}">Check this card</a>
 
-  <details {% if form.errors %}open{% endif %}>
+  {# The newest check is shown in full, and each older one is folded to a line. #}
+  {# The newest with both sides is the one the note is from: it's left open. #}
+  <h2 id="checks" class="past-checks">Past checks</h2>
+  {% for entry in history %}
+    {% if forloop.first %}
+      <p class="check-line">
+        <span>{{ entry.check.checked_at|date:"M j, Y" }}</span>
+        {% if entry.check.is_sample %}<span class="sample-tag">Sample</span>{% endif %}
+      </p>
+      {% include "cards/_result.html" with shown=entry.result past=True visit=entry.check.visit answer_here=entry.answers_note %}
+      {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
+    {% else %}
+      <details class="fold older{% if forloop.counter == 2 %} first-older{% endif %}"{% if entry.answers_note %} open{% endif %}>
+        <summary>
+          <span class="line">{{ entry.check.checked_at|date:"M j, Y" }}{% if entry.check.label %}, {{ entry.check.label }}{% endif %}{% if entry.result.short %}, <span class="nowrap">{{ entry.result.short }}</span>{% elif entry.result.missing == "back" %}, front only{% elif entry.result.missing == "front" %}, back only{% endif %}</span>
+          {% if entry.check.is_sample %}<span class="sample-tag">Sample</span>{% endif %}
+        </summary>
+        <div class="older-check">
+          {% include "cards/_result.html" with shown=entry.result past=True visit=entry.check.visit answer_here=entry.answers_note %}
+          {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
+        </div>
+      </details>
+    {% endif %}
+  {% empty %}
+    <p class="none-yet">None yet.</p>
+  {% endfor %}
+
+  <details class="fold manage"{% if form.errors %} open{% endif %}>
     <summary>Edit quantity, condition and notes</summary>
     <form method="post">
       {% csrf_token %}
@@ -36,7 +65,7 @@
   </details>
 
   {# Opening this first stops a stray tap from deleting anything. #}
-  <details>
+  <details class="fold">
     <summary>Remove from collection</summary>
     <form method="post" action="{% url 'remove_item' item.pk %}">
       {% csrf_token %}
@@ -44,30 +73,4 @@
       <button type="submit" class="contrast">Yes, remove it</button>
     </form>
   </details>
-
-  {# The newest check is shown in full, and each older one is folded to a line. #}
-  <h2 id="checks">Past centering checks</h2>
-  {% for entry in history %}
-    {% if forloop.first %}
-      <p class="check-line">
-        <span>{{ entry.check.checked_at|date:"M j, Y" }}</span>
-        {% if entry.check.is_sample %}<span class="sample-tag">Sample</span>{% endif %}
-      </p>
-      {% include "cards/_result.html" with shown=entry.result past=True visit=entry.check.visit %}
-      {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
-    {% else %}
-      <details class="fold older{% if forloop.counter == 2 %} first-older{% endif %}">
-        <summary>
-          <span class="line">{{ entry.check.checked_at|date:"M j, Y" }}{% if entry.check.label %}, {{ entry.check.label }}{% endif %}{% if entry.result.short %}, <span class="nowrap">{{ entry.result.short }}</span>{% elif entry.result.missing == "back" %}, front only{% elif entry.result.missing == "front" %}, back only{% endif %}</span>
-          {% if entry.check.is_sample %}<span class="sample-tag">Sample</span>{% endif %}
-        </summary>
-        <div class="older-check">
-          {% include "cards/_result.html" with shown=entry.result past=True visit=entry.check.visit %}
-          {% include "cards/_label_field.html" with visit=entry.check.visit label=entry.check.label %}
-        </div>
-      </details>
-    {% endif %}
-  {% empty %}
-    <p>None yet.</p>
-  {% endfor %}
 {% endblock %}

@@ -65,8 +65,12 @@ def test_card_page_has_the_details_and_every_action(client, item):
 
     page = page_of(client, item)
 
-    for text in ("Pikachu", "Near Mint", "Quantity: 3", "$12.00", "From a friend"):
+    for text in ("Pikachu", "Set 1, normal", "Near Mint, 3 copies", "From a friend"):
         assert text in page
+    assert "$12.00 <small>each</small>" in page and "as of Dec 7, 2026" in page
+    assert "Check this card" in page and "Past checks" in page
+    # The checks come before editing and removing.
+    assert page.index('id="checks"') < page.index("Edit quantity") < page.index("Remove from")
     assert reverse("centering", args=[item.pk]) in page
     assert reverse("remove_item", args=[item.pk]) in page
     assert "Save changes" in page

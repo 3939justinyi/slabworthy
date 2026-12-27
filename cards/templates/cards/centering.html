@@ -11,7 +11,7 @@
     <a class="back" href="{% url 'item' item.pk %}?next={{ next|urlencode:'' }}" aria-label="Back to {{ item.card.name }}">{% include "icons/previous.html" %}</a>
     <div>
       <h1>{{ item.card.name }}</h1>
-      <p>{{ item.card.set_name }} {{ item.card.number }}, {% if item.variant == "firstEdition" or item.variant == "wPromo" %}{{ item.get_variant_display }}{% else %}{{ item.get_variant_display|lower }}{% endif %}, {{ item.get_condition_display }}</p>
+      <p>{{ item.card.set_name }} {{ item.card.number }}, {{ item.variant_words }}, {{ item.get_condition_display }}</p>
     </div>
   </header>
 {% endblock %}

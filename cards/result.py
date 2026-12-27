@@ -190,9 +190,14 @@ def headline(verdict):
     return verdict.answer  # "Too close to call" or "Can't say"
 
 
-def reason(verdict):
-    """One sentence on why a Verdict is what it is."""
+def reason(verdict, raw_price=None):
+    """A sentence or two on why a Verdict is what it is.
+
+    raw_price is what the card sells for ungraded, if it's known.
+    """
     if verdict.answer == worth.CANT_SAY:
+        if verdict.why.startswith("No sales were found"):
+            return _no_sales(verdict, raw_price)
         return verdict.why
     allowed_grade = verdict.grades[0]
     top = f"{verdict.company} {_number(allowed_grade.grade)}"
@@ -208,10 +213,27 @@ def reason(verdict):
     return f"{first}, but {second} {_makes(lower)}."
 
 
+def _no_sales(verdict, raw_price):
+    """Which company's grade had none, and what it would take to break even."""
+    # The first without a price, which is the one worth.judge stopped at.
+    missing = next(graded for graded in verdict.grades if graded.price is None)
+    said = f"No sales were found for a {verdict.company} {_number(missing.grade)}."
+    if missing.break_even is None or raw_price is None:
+        return said
+    return (
+        f"{said} One would have to sell for {_dollars(missing.break_even)} to "
+        f"break even, and this card sells for {_dollars(raw_price)} raw."
+    )
+
+
+def _dollars(amount):
+    return f"${floatformat(amount, '2g')}"
+
+
 def _makes(graded):
     """"gains $1,285.59" or "loses $24.10"."""
     way = "loses" if graded.gain < 0 else "gains"
-    return f"{way} ${floatformat(graded.amount, '2g')}"
+    return f"{way} {_dollars(graded.amount)}"
 
 
 def _number(grade):

@@ -428,14 +428,14 @@ input[type="file"].photo-input {
   clip-path: inset(50%);
   opacity: 0;
 }
-label.take, label.retake {
+label.take, label.retake, a.take {
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
   cursor: pointer;
 }
-label.take {
+label.take, a.take {
   flex-basis: 100%;
   gap: 10px;
   min-height: 50px;
@@ -554,6 +554,49 @@ details.rules li { margin-bottom: 4px; list-style: disc; }
 .lines { margin: 18px 0 0; color: var(--soft); font-size: 0.87rem; }
 .waiting { margin: 28px 0 0; color: var(--soft); }
 #result .result { margin-top: 30px; }
+
+/* ---- A card's page ---- */
+.trail { margin: 0; }
+.trail a { color: var(--text); }
+.card-top {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  margin: 14px 0 0;
+}
+.card-top img, .card-top .no-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: var(--lift);
+}
+.card-top .no-image { display: flex; border: 1px solid var(--pocket-line); }
+.card-top h1 { --pico-font-size: 1.87rem; margin: 0; overflow-wrap: anywhere; }
+.card-top p { margin: 3px 0 0; color: var(--soft); }
+.card-top p.price {
+  margin-top: 8px;
+  color: var(--strong);
+  font-size: 1.73rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.price small { color: var(--soft); font-size: 0.87rem; font-weight: 400; }
+.card-top p.card-note { margin-top: 6px; font-weight: 700; }
+.card-top p.card-note:empty { display: none; }
+.card-note a { color: var(--good); text-decoration: none; }
+.card-note a:focus-visible, a.take:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; }
+.own-notes { margin: 14px 0 0; color: var(--soft); overflow-wrap: anywhere; }
+a.take { margin: 16px 0 0; text-decoration: none; }
+a.take:hover { color: var(--ink); }
+.past-checks { margin: 26px 0 0; }
+.none-yet { margin: 6px 0 0; color: var(--soft); }
+main details.manage { margin-top: 26px; }
+@media (min-width: 600px) {
+  .card-top { grid-template-columns: 150px minmax(0, 1fr); gap: 20px; }
+}
 
 /* ---- A check's result ---- */
 .check-line, .result { margin-bottom: 0; }

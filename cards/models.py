@@ -94,6 +94,13 @@ class CollectionItem(models.Model):
             ),
         ]
 
+    @property
+    def variant_words(self):
+        """The variant as it reads after other words, such as "holo"."""
+        name = self.get_variant_display()
+        keeps_capitals = (Variant.FIRST_EDITION, Variant.W_PROMO)
+        return name if self.variant in keeps_capitals else name.lower()
+
     def __str__(self):
         return (
             f"{self.quantity} x {self.card.name} "

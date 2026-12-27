@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import asdict
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib import messages
@@ -243,6 +244,11 @@ def item_page(request, pk):
         entry["result"] = _result(
             request, item, entry["check"], sides, standards, rules
         )
+    # The newest check with both sides, which the note at the top is judged by.
+    full = next((e for e in history if None not in dict(e["sides"]).values()), None)
+    if full:
+        full["answers_note"] = True
+    graded.add_grading_notes([item])
     context = {
         "item": item,
         "form": form,
@@ -429,9 +435,10 @@ def _grading(request, check, ceilings, judged, *, form=None, problem=""):
     if judged:
         first = judged["verdicts"][0]
         date = judged["graded_date"]
+        raw = judged["raw"]
         context |= {
             "headline": result.headline(first),
-            "reason": result.reason(first),
+            "reason": result.reason(first, raw.price_usd if raw else None),
             "graded_date": date,
             "raw": judged["raw"],
             "companies": [
@@ -485,6 +492,13 @@ def _grading_response(request, item, visit, check, ceilings, judged, **extra):
         "thin_top": item.card.supertype in grading.THIN_TOP,
         "grading": _grading(request, check, ceilings, judged, **extra),
     }
+    # A card's page has a note at the top that this may have changed. The check
+    # page has none.
+    page = urlsplit(request.headers.get("HX-Current-URL", "")).path
+    if page == reverse("item", args=[item.pk]):
+        noted = queries.collection_items(request.user).get(pk=item.pk)
+        graded.add_grading_notes([noted])
+        context["card_note"] = noted
     return render(request, "cards/_grading.html", context)
 
 

@@ -33,7 +33,7 @@
 </section>
 {% if shown.grading %}
   {% include "cards/_self_check.html" %}
-  <div aria-live="polite">
+  <div aria-live="polite"{% if answer_here %} id="answer"{% endif %}>
     {% include "cards/_grading.html" with grading=shown.grading %}
   </div>
 {% endif %}
