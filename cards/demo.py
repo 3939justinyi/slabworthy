@@ -7,6 +7,7 @@ colons, so no real person can have one of these names.
 import secrets
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth.hashers import make_password
@@ -15,8 +16,21 @@ from django.db import transaction
 from django.utils import timezone
 
 from .centering import Centering
-from .collection import save_card, save_price, save_sample_check
-from .models import CenteringCheck, CollectionItem, DemoStart
+from .collection import (
+    save_answers,
+    save_card,
+    save_price,
+    save_real_grade,
+    save_sample_check,
+)
+from .models import (
+    CLEAN,
+    CenteringCheck,
+    CollectionItem,
+    DemoStart,
+    FlawArea,
+    RealGrade,
+)
 
 SAMPLE_USERNAME = "sample:collection"
 DEMO_PREFIX = "demo:"
@@ -81,6 +95,29 @@ SAMPLE_CHECKS = {
 }
 
 
+# Made-up grades for four more cards, so that demo visitors can see Graded cards:
+# (front widths, back widths, company, the grade it "got"), newest first. The
+# widths are chosen so the app's highest grade is the comment's first one, with
+# corners, edges and surface all answered as clean.
+SAMPLE_GRADES = {
+    ("base3-4", "holo"): (  # Dragonite: TAG 10, got 10
+        (3.06, 2.94, 3.09, 2.91), (3.36, 2.64, 3.24, 2.76), "TAG", "10",
+    ),
+    ("swsh12.5-160", "holo"): (  # Pikachu: Beckett 9, got 9
+        (3.27, 2.73, 3.15, 2.85), (3.96, 2.04, 3.48, 2.52), "Beckett", "9",
+    ),
+    ("sv03.5-006", "holo"): (  # Charizard ex: PSA 10, got 9
+        (3.24, 2.76, 3.12, 2.88), (3.30, 2.70, 3.18, 2.82), "PSA", "9",
+    ),
+    ("bw1-1", "reverse"): (  # Snivy: PSA 8, got 9
+        (3.72, 2.28, 3.24, 2.76), (3.54, 2.46, 3.36, 2.64), "PSA", "9",
+    ),
+}
+# Their graded prices are never looked up, so they can't answer whether they're
+# worth grading.
+SAMPLE_GRADE_CARDS = [tcgdex_id for tcgdex_id, _ in SAMPLE_GRADES]
+
+
 def _sample_visit(tcgdex_id, variant):
     """The same ID on every load, so a sample check is updated, not repeated."""
     return uuid.uuid5(uuid.NAMESPACE_URL, f"slabworthy:sample/{tcgdex_id}/{variant}")
@@ -98,7 +135,7 @@ def load_sample(entries):
         # Nobody can log in as it.
         defaults={"is_active": False, "password": make_password(None)},
     )
-    kept, checked = [], []
+    kept = []
     for card_data, variant, condition, quantity in entries:
         card = save_card(card_data)
         item, _ = CollectionItem.objects.update_or_create(
@@ -110,14 +147,42 @@ def load_sample(entries):
         )
         save_price(card, card_data, variant)
         kept.append(item.pk)
-        sample = SAMPLE_CHECKS.get((card.tcgdex_id, variant))
-        if sample:
-            front, back = (Centering(*widths) for widths in sample)
-            visit = _sample_visit(card.tcgdex_id, variant)
-            checked.append(save_sample_check(item, visit, front, back).pk)
     owner.collection_items.exclude(pk__in=kept).delete()
-    CenteringCheck.objects.filter(item__user=owner).exclude(pk__in=checked).delete()
+    sync_sample_checks(owner)
     return owner
+
+
+def _sample_check(item, front, back):
+    """The item's sample check, saved or brought up to date."""
+    visit = _sample_visit(item.card.tcgdex_id, item.variant)
+    return save_sample_check(item, visit, Centering(*front), Centering(*back))
+
+
+@transaction.atomic
+def sync_sample_checks(owner):
+    """Give the sample cards their checks and grades, and remove any others.
+
+    It uses only the database, so the daily job can run it. A grade that's
+    already saved is left as it was.
+    """
+    items = {
+        (item.card.tcgdex_id, item.variant): item
+        for item in owner.collection_items.select_related("card")
+    }
+    kept = [
+        _sample_check(items[key], front, back).pk
+        for key, (front, back) in SAMPLE_CHECKS.items()
+        if key in items
+    ]
+    # Oldest first, so the first one listed is saved last and shows as newest.
+    for key, (front, back, company, grade) in reversed(SAMPLE_GRADES.items()):
+        if key not in items:
+            continue
+        check = _sample_check(items[key], front, back)
+        save_answers(check, {area: CLEAN for area in FlawArea.values})
+        save_real_grade(check, company, Decimal(grade))
+        kept.append(check.pk)
+    CenteringCheck.objects.filter(item__user=owner).exclude(pk__in=kept).delete()
 
 
 def sample_owner():
@@ -186,12 +251,22 @@ def create_demo_account(ip_address):
 
 
 def _copy_checks(sample, copies):
-    """Give each copied card the sample checks of the one it was copied from."""
+    """Give each copied card the sample checks of the one it was copied from,
+    with their grades.
+    """
     copy_of = {item.pk: copy for item, copy in zip(sample, copies)}
     checks = list(CenteringCheck.objects.filter(item__in=sample, is_sample=True))
+    # Oldest first, so grades saved at the same moment keep their order.
+    grades = list(
+        RealGrade.objects.filter(centering_check__in=checks).order_by("saved_at", "pk")
+    )
+    old = {check.pk: check for check in checks}
     for check in checks:
         check.pk, check.item = None, copy_of[check.item_id]
     CenteringCheck.objects.bulk_create(checks)
+    for grade in grades:
+        grade.pk, grade.centering_check = None, old[grade.centering_check_id]
+    RealGrade.objects.bulk_create(grades)
 
 
 def is_demo(user):

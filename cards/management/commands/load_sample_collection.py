@@ -30,7 +30,10 @@ def save_sample_graded_prices(command, owner, get_card=None):
         command.stdout.write(command.style.WARNING(message))
 
     standards = queries.centering_standards()
-    for item in queries.graded_demo_items(owner, demo.PHOTO_CARD):
+    wanted = queries.graded_demo_items(
+        owner, demo.PHOTO_CARD, demo.SAMPLE_GRADE_CARDS
+    )
+    for item in wanted:
         try:
             graded.look_up_if_stale(item, standards, get_card=get_card)
         except pricetracker.NotSetUp:

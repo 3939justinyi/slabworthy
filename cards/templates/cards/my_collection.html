@@ -39,6 +39,9 @@
             answer the three questions and watch the answer change <small>(sample numbers)</small>.
           </li>
         {% endif %}
+        {% if graded_count %}
+          <li><a href="{% url 'graded_cards' %}">See how often the app was right</a> <small>(sample results)</small></li>
+        {% endif %}
       </ul>
     </article>
   {% endif %}

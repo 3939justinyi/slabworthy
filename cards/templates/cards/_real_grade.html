@@ -5,6 +5,7 @@
     <p class="question">What it really got</p>
     <p class="verdict">{{ real.answer }}</p>
     <p>{{ real.sentence }}</p>
+    {% if real.centering_check.is_sample %}<p class="date">Sample: this grade is made up.</p>{% endif %}
     {% if kept %}<p class="problem" role="alert">This check has a real grade, so its answers are kept as they were.</p>{% endif %}
     <a class="need second" href="{% url 'came_back' item.pk visit %}?next={{ next|urlencode:'' }}">Change this grade</a>
   </div>

@@ -181,10 +181,17 @@ def owned_types(user):
     return PokemonType.objects.filter(cards__collection_items__user=user).distinct()
 
 
-def sample_checked_items(user):
-    """The user's cards that have a check with sample numbers."""
-    checked = user_items(user).filter(centering_checks__is_sample=True)
-    return checked.distinct().order_by("card__name", "pk")
+def sample_checked_items(user, without):
+    """The user's cards with a sample check that still asks its questions: not
+    one with a real grade, and none of the cards whose TCGdex ID is in without.
+    """
+    checked = user_items(user).filter(
+        centering_checks__is_sample=True,
+        centering_checks__real_grade__isnull=True,
+    )
+    return checked.exclude(card__tcgdex_id__in=without).distinct().order_by(
+        "card__name", "pk"
+    )
 
 
 def card_item(user, tcgdex_id):
@@ -192,12 +199,14 @@ def card_item(user, tcgdex_id):
     return user_items(user).filter(card__tcgdex_id=tcgdex_id).order_by("pk").first()
 
 
-def graded_demo_items(user, photo_card_id):
+def graded_demo_items(user, photo_card_id, without):
     """The cards whose graded prices are kept for demo accounts to see.
 
-    Those with sample checks, and the one with sample photos.
+    Those with sample checks, but for the cards whose TCGdex ID is in without,
+    and the one with sample photos.
     """
-    wanted = Q(centering_checks__is_sample=True) | Q(card__tcgdex_id=photo_card_id)
+    sampled = Q(centering_checks__is_sample=True) & ~Q(card__tcgdex_id__in=without)
+    wanted = sampled | Q(card__tcgdex_id=photo_card_id)
     return user_items(user).filter(wanted).distinct().order_by("card__name", "pk")
 
 

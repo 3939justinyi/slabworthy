@@ -1,7 +1,8 @@
 """Save today's raw price of every card someone owns. Railway runs it once a day.
 
-It also keeps the graded prices of the demo's sample checks and sample photo card
-less than a week old, and never looks up graded prices for any other card.
+It also brings the demo's sample checks and grades up to date, keeps the graded
+prices of its sample checks and sample photo card less than a week old, and
+never looks up graded prices for any other card.
 """
 
 import logging
@@ -52,6 +53,7 @@ class Command(BaseCommand):
         counts = self.update_raw_prices(today, get_card)
         owner = demo.sample_owner()
         if owner:
+            demo.sync_sample_checks(owner)
             save_sample_graded_prices(self, owner, get_card=get_card)
 
         self.stdout.write(

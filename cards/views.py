@@ -46,6 +46,7 @@ from .collection import (
 )
 from .demo import (
     PHOTO_CARD,
+    SAMPLE_GRADE_CARDS,
     TooManyDemos,
     create_demo_account,
     has_sample_photos,
@@ -190,7 +191,9 @@ def my_collection(request):
     else:
         if is_demo(request.user):
             # For the "Things to try" list.
-            context["sample_items"] = queries.sample_checked_items(request.user)
+            context["sample_items"] = queries.sample_checked_items(
+                request.user, SAMPLE_GRADE_CARDS
+            )
             context["photo_item"] = queries.card_item(request.user, PHOTO_CARD)
             context["can_read_photos"] = claude.is_set_up()
         context["value"] = queries.collection_value(request.user)
