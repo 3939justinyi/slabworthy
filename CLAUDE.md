@@ -44,8 +44,8 @@ This is a portfolio project and the owner needs to be able to explain every file
   at it. Nothing below the list writes a color of its own (a test checks), so a
   new color goes in the list. The design it follows is kept outside the repo
 - `cards/templates/base.html`: the header, and on phones the bottom bar, which
-  is the same links moved by CSS. There's no Guide link until that page exists.
-  The check page has a header of its own, with a back button to the card, and
+  is the same links moved by CSS: Collection, Add card and Guide. Logged out
+  there's no bar, and the header has the Guide link. The check page has a header of its own, with a back button to the card, and
   shows no site header, bottom bar or demo notice.
   Icons are in `templates/icons/` as `.html`, because `test_pictures.py` refuses
   `.svg` files
@@ -116,6 +116,12 @@ This is a portfolio project and the owner needs to be able to explain every file
 - Photo buttons (`cards/_photo_input.html`, on the check page and Add Card): the
   real file input is hidden from sight but still takes focus, and its label is
   the button. The input, its label and `.upload-failed` have to stay siblings
+- The grading guide (`/guide/`, open to anyone): a centering table for grades
+  10, 9 and 8, then what each flaw allows, with why folded. `cards/guide.py`
+  builds it from the `CenteringStandard` and `FlawRule` rows, so no rule is
+  typed twice; the pictures are `icons/flaw_*.html`, colored by the list in the
+  stylesheet. The landing page and the answer panel ("See what each grade
+  needs") link to it
 - `cards/result.py`: the words and ruler widths of a result, from ratios, grades
   and verdicts already worked out. No database code, and it judges nothing
 - `cards/queries.py`: every read of a user's collection

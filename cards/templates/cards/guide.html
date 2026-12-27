@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Grading guide{% endblock %}
+
+{% block content %}
+  <div class="guide-title">
+    <h1>Grading guide</h1>
+    <p>Each company's own rules{% if checked %}, checked {{ checked|date:"M j, Y" }}{% endif %}</p>
+  </div>
+
+  <div class="sheet">
+    <h2>Centering</h2>
+    <p>How far off center each grade allows</p>
+    <table class="limits">
+      <thead>
+        <tr>
+          <th scope="col"><span class="for-screen-readers">Grade</span></th>
+          {% for company in companies %}<th scope="col">{{ company }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in centering %}
+          <tr>
+            <th scope="row">{{ row.grade }}</th>
+            {% for cell in row.cells %}
+              <td>{% if cell %}{{ cell.front }}<br><small>back {{ cell.back }}{% if cell.other_grade %} <span class="nowrap">for {{ cell.other_grade }}</span>{% endif %}</small>{% endif %}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% for note in one_way %}<p>{{ note }}</p>{% endfor %}
+
+    <h2 class="next">Corners, edges and surface</h2>
+    <p>The highest grade each company's wording leaves open for a flaw. A card can still get less.</p>
+    {% for area in areas %}
+      <div class="area">
+        {% include "icons/flaw_"|add:area.name|add:".html" %}
+        <div>
+          <h3>{{ area.title }}</h3>
+          <p>{{ area.hint }}</p>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col"><span class="for-screen-readers">Flaw</span></th>
+            {% for company in companies %}<th scope="col">{{ company }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in area.rows %}
+            <tr>
+              <th scope="row">{{ row.label }}</th>
+              {% for cell in row.cells %}
+                <td{% if cell.below %} class="low"{% endif %}>{% if cell %}{% if cell.below %}below {% endif %}{{ cell.grade }}{% endif %}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <details class="fold why">
+        <summary>Why these grades</summary>
+        {% for row in area.rows %}
+          <p><strong>{{ row.label }}</strong></p>
+          <ul>
+            {% for company, reason in row.reasons %}<li>{{ company }}. {{ reason }}</li>{% endfor %}
+          </ul>
+        {% endfor %}
+      </details>
+    {% endfor %}
+    <p class="counts">PSA also counts flaws. {{ psa_flaws }}</p>
+    <div class="sources">
+      {% for source in sources %}<a href="{{ source.url }}">{{ source.company }} rules</a>{% endfor %}
+    </div>
+  </div>
+{% endblock %}

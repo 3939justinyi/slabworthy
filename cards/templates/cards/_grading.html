@@ -35,6 +35,8 @@
         <p class="uploading" aria-busy="true">Getting graded prices…</p>
       </form>
     {% endif %}
+    {# Outlined when the button above is there, which is the thing to tap. #}
+    <a class="need{% if grading.button %} second{% endif %}" href="{% url 'guide' %}">See what each grade needs</a>
   </div>
 
   <details class="fold">

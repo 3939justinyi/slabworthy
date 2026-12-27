@@ -148,7 +148,7 @@ def _misses(standard, front, back, judge_top):
     misses = [
         (
             ratio - float(limit),
-            f"{side} {way} is {_pair(ratio)}, and {grade} needs {_pair(limit)}",
+            f"{side} {way} is {ratio_pair(ratio)}, and {grade} needs {ratio_pair(limit)}",
         )
         for side, ratios, limit in sides
         for way, ratio in ratios.items()
@@ -162,13 +162,13 @@ def _misses(standard, front, back, judge_top):
         best = min(front_ratios.values())
         if best > allowed:
             both = " and ".join(
-                f"{_pair(ratio)} {way}" for way, ratio in front_ratios.items()
+                f"{ratio_pair(ratio)} {way}" for way, ratio in front_ratios.items()
             )
             misses.append(
                 (
                     best - allowed,
                     f"Front is {both}, and {grade} needs one of them "
-                    f"at {_pair(one_way)}",
+                    f"at {ratio_pair(one_way)}",
                 )
             )
     return misses
@@ -179,7 +179,7 @@ def _shown(ratio):
     return round(ratio, 1)
 
 
-def _pair(larger):
+def ratio_pair(larger):
     """55 as "55/45", and 57.3 as "57.3/42.7"."""
     larger = float(larger)
     return f"{larger:g}/{round(100 - larger, 1):g}"

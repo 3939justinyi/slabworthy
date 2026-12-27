@@ -24,9 +24,10 @@
         <nav class="site-nav" aria-label="Main">
           <a href="{% url 'my_collection' %}"{% if here == "my_collection" or here == "item" or here == "centering" %} aria-current="page"{% endif %}>Collection</a>
           <a class="add-card" href="{% url 'add_card_search' %}"{% if here == "add_card_search" or here == "add_card" %} aria-current="page"{% endif %}>{% include "icons/camera.html" %}Add card</a>
+          <a href="{% url 'guide' %}"{% if here == "guide" %} aria-current="page"{% endif %}>Guide</a>
         </nav>
       {% endwith %}
-      <span class="who header-link">{% if is_demo %}Demo{% else %}{{ user.get_username }}{% endif %}</span>
+      <span class="who header-link" title="{{ user.get_username }}">{% if is_demo %}Demo{% else %}{{ user.get_username }}{% endif %}</span>
     {% endif %}
     {% block mode_button %}{% include "_mode_button.html" %}{% endblock %}
     {% if user.is_authenticated %}
@@ -36,6 +37,7 @@
         <button type="submit" class="plain">Log out</button>
       </form>
     {% else %}
+      <a class="header-link" href="{% url 'guide' %}"{% if request.resolver_match.url_name == "guide" %} aria-current="page"{% endif %}>Guide</a>
       <a class="header-link" href="{% url 'login' %}">Log in</a>
       <a class="header-link" href="{% url 'signup' %}">Sign up</a>
     {% endif %}

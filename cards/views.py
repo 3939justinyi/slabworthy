@@ -21,6 +21,7 @@ from . import (
     claude,
     graded,
     grading,
+    guide,
     identify,
     look,
     photo_check,
@@ -80,6 +81,12 @@ def home(request):
     if request.user.is_authenticated:
         return redirect("my_collection")
     return render(request, "cards/home.html")
+
+
+def grading_guide(request):
+    """What each company allows at each grade. Anyone can read it."""
+    context = guide.build(queries.centering_standards(), queries.flaw_rules())
+    return render(request, "cards/guide.html", context)
 
 
 @require_POST  # it changes a cookie, which a link shouldn't do

@@ -100,7 +100,7 @@ def test_the_bar_links_are_only_for_someone_logged_in(client, django_user_model)
     page = client.get(reverse("add_card_search")).content.decode()
 
     assert f'href="{reverse("add_card_search")}" aria-current="page"' in page
-    assert "Guide" not in page  # until there is one
+    assert f'href="{reverse("guide")}"' in page
 
 
 def test_the_stylesheet_takes_every_color_from_its_list():

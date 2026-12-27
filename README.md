@@ -119,7 +119,10 @@ A card's highest grade at a company is the lowest of two things: what its
 measured centering allows, and what each flaw you say you can see allows. The
 flaw rules are each company's own wording, kept in the database with their
 source links. PSA also counts flaws, so two hold a card to an 8 and three to
-a 7. A question left unanswered counts as clean.
+a 7. A question left unanswered counts as clean. The
+[grading guide](https://slabworthy-production.up.railway.app/guide/), open
+without an account, shows every limit and rule the app goes by, from the same
+database rows.
 
 For each company the app works out the gain or loss against selling the card raw,
 at that highest grade and at the next grade down:
