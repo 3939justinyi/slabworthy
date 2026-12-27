@@ -525,6 +525,13 @@ class RealGrade(models.Model):
         return real_grade.name(self.company, self.app_highest, self.app_lowest)
 
     @property
+    def centering_only(self):
+        """None of the three questions was answered, so the app went by the
+        centering alone.
+        """
+        return not any(self.centering_check.answers.values())
+
+    @property
     def chip(self):
         """The real grade on its own, "<7" if it was below what's listed."""
         if self.grade is None:

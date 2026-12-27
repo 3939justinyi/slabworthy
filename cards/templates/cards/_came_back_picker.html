@@ -1,0 +1,50 @@
+{# The slab, with the company and grade picked, and the buttons that pick them. #}
+{# A tap swaps all of it, and HTMX puts the keyboard back on the button with the #}
+{# same id. Needs item, visit, next and what views._picker returns. #}
+<div id="came-back">
+  <div class="slab">
+    <div class="slab-label">
+      <p><strong>{{ item.card.name }}</strong><br>{{ item.card.set_name }} {{ item.card.number }}, {{ item.variant_words }}</p>
+      <p class="got">{{ company }}<b>{{ chip }}</b></p>
+    </div>
+    <div class="well">
+      {% if item.card.image_url %}
+        <img src="{{ item.card.image_url }}/high.webp" alt="{{ item.card.name }}" width="245" height="337">
+      {% else %}
+        <span class="no-image">No image</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if showing_saved %}<p class="said">{{ saved.sentence }}</p>{% endif %}
+  {% if check.is_sample %}<p class="said made-up"><span class="sample-tag">Sample</span>: made up, to show how this works.</p>{% endif %}
+
+  <form class="enter" method="post" action="{% url 'came_back' item.pk visit %}"
+        hx-get="{% url 'came_back' item.pk visit %}"
+        hx-trigger="change"
+        hx-params="company,grade,next"
+        hx-target="#came-back"
+        hx-swap="outerHTML"
+        hx-sync="this:replace">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% if problem %}<p class="problem" role="alert"><mark>{{ problem }}</mark></p>{% endif %}
+    <div class="cos" role="group" aria-label="Company">
+      {% for name, picked in companies %}
+        <label class="pick"><input type="radio" id="company-{{ name }}" name="company" value="{{ name }}" autocomplete="off"{% if picked %} checked{% endif %}>{{ name }}</label>
+      {% endfor %}
+    </div>
+    <div class="grades" role="group" aria-label="Grade">
+      {% for value, words, picked in grades %}
+        <label class="pick{% if value == 'lower' %} lower{% endif %}"><input type="radio" id="grade-{{ value|slugify }}" name="grade" value="{{ value }}" autocomplete="off"{% if picked %} checked{% endif %}>{{ words }}</label>
+      {% endfor %}
+    </div>
+    <button type="submit" class="save-grade">Save this grade</button>
+  </form>
+  {% if saved %}
+    <form class="remove-grade" method="post" action="{% url 'remove_grade' item.pk visit %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="quiet">Remove this grade</button>
+    </form>
+  {% endif %}
+</div>

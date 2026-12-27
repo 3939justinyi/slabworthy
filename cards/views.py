@@ -30,15 +30,18 @@ from . import (
     pricetracker,
     queries,
     readings,
+    real_grade,
     result,
     tcgdex,
     worth,
 )
 from .collection import (
     add_to_collection,
+    remove_real_grade,
     save_answers,
     save_centering,
     save_label,
+    save_real_grade,
     update_item,
 )
 from .demo import (
@@ -56,10 +59,12 @@ from .forms import (
     LabelForm,
     OrderForm,
     PhotoForm,
+    RealGradeForm,
     SelfCheckForm,
+    slab_choices,
     too_large_message,
 )
-from .models import FLAW_ANSWERS, CenteringCheck, FlawArea
+from .models import FLAW_ANSWERS, CenteringCheck, FlawArea, GradingCompany
 from .security import client_ip
 
 POCKETS_A_PAGE = 9  # in the binder
@@ -620,6 +625,99 @@ def centering_label(request, pk):
 def _status(message):
     """A new element each time, which restarts the fade in the stylesheet."""
     return HttpResponse(format_html("<span>{}</span>", message) if message else "")
+
+
+def _checked_card(request, pk, visit):
+    """(item, check) for a page about one check's real grade.
+
+    A 404 for another user's card, or a check without both sides.
+    """
+    item = get_object_or_404(queries.collection_items(request.user), pk=pk)
+    check = queries.centering_check(item, visit)
+    if any(queries.saved_centering(check, s) is None for s in CenteringCheck.SIDES):
+        raise Http404("That check doesn't have both sides.")
+    return item, check
+
+
+def _came_back_url(item, visit, next_url):
+    url = reverse("came_back", args=[item.pk, visit])
+    return f"{url}?{urlencode({'next': next_url})}"
+
+
+@login_required
+# Swiping back to it must show the grade just saved or removed.
+@never_cache
+@vary_on_headers("HX-Request")
+def came_back(request, pk, visit):
+    """Enter the grade one check's card really got.
+
+    HTMX asks for the slab and the buttons again as a company or a grade is
+    tapped, which saves nothing. Only posting the form saves.
+    """
+    item, check = _checked_card(request, pk, visit)
+    standards = queries.centering_standards()
+    form = RealGradeForm(request.POST or None, standards=standards)
+    if request.method == "POST" and form.is_valid():
+        save_real_grade(check, **form.cleaned_data)
+        return redirect(_came_back_url(item, visit, _return_url(request)))
+
+    saved = queries.saved_grade(check)
+    context = {
+        "item": item,
+        "check": check,
+        "visit": visit,
+        "saved": saved,
+        "problem": " ".join(e for errors in form.errors.values() for e in errors),
+        "next": _return_url(request),
+    } | _picker(request, saved, standards)
+    if request.headers.get("HX-Request"):
+        return render(request, "cards/_came_back_picker.html", context)
+    return render(request, "cards/came_back.html", context)
+
+
+def _picker(request, saved, standards):
+    """What the slab and the buttons show: what was just tapped or sent, else
+    what's saved, else PSA with no grade.
+    """
+    companies = [c for c in GradingCompany if any(s.company == c for s in standards)]
+    saved_value = None
+    if saved:
+        saved_value = (
+            "lower" if saved.grade is None else real_grade.number(saved.grade)
+        )
+    sent = request.POST if request.method == "POST" else request.GET
+    if "company" in sent:
+        company, value = sent["company"], sent.get("grade", "")
+    elif saved:
+        company, value = saved.company, saved_value
+    else:
+        company, value = companies[0], ""
+    if company not in companies:
+        company, value = companies[0], ""
+
+    choices = slab_choices(company, standards)
+    chip = "?"
+    for one, label, grade in choices:
+        if one == value:
+            lowest = min(s.grade for s in standards if s.company == company)
+            chip = label if grade is not None else f"<{real_grade.number(lowest)}"
+    return {
+        "companies": [(c.label, c == company) for c in companies],
+        "company": company,
+        "chip": chip,
+        "grades": [(one, label, one == value) for one, label, _ in choices],
+        # The sentence is about the saved grade, so it goes with no other.
+        "showing_saved": bool(saved)
+        and (company, value) == (saved.company, saved_value),
+    }
+
+
+@login_required
+@require_POST
+def remove_grade(request, pk, visit):
+    item, check = _checked_card(request, pk, visit)
+    remove_real_grade(check)
+    return redirect(_came_back_url(item, visit, _return_url(request)))
 
 
 @login_required

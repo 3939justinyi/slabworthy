@@ -30,6 +30,7 @@ from .models import (
     GradingFee,
     PokemonType,
     PriceSnapshot,
+    RealGrade,
 )
 
 SORT_CHOICES = [
@@ -211,6 +212,11 @@ def centering_check(item, visit):
 def newest_check(item):
     """The item's most recent check, or None."""
     return item.centering_checks.order_by("-checked_at", "-pk").first()
+
+
+def saved_grade(check):
+    """The RealGrade saved on a check, or None."""
+    return getattr(check, "real_grade", None)
 
 
 def has_checked(user):

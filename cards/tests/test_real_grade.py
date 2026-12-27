@@ -230,3 +230,188 @@ def test_the_admin_refuses_a_grade_the_company_doesnt_give(admin, item):
 
     assert "PSA doesn&#x27;t give that grade." in response.content.decode()
     assert not RealGrade.objects.exists()
+
+
+# It came back.
+
+
+@pytest.fixture
+def ash(client, user):
+    client.force_login(user)
+    return user
+
+
+def url_of(check, name="came_back"):
+    return reverse(name, args=[check.item_id, check.visit])
+
+
+def page_of(client, url, data=None, **kwargs):
+    return " ".join(client.get(url, data, **kwargs).content.decode().split())
+
+
+def picks(page, name):
+    """[(value, whether it's picked)] for one row of radios."""
+    found = []
+    for part in page.split(f'name="{name}" value="')[1:]:
+        value, rest = part.split('"', 1)
+        found.append((value, "checked" in rest.split(">")[0]))
+    return found
+
+
+def picked(page, name):
+    return [value for value, on in picks(page, name) if on]
+
+
+def chip(page):
+    """What the slab's label says, such as "PSA 9"."""
+    label = page.split('<p class="got">')[1].split("</b>")[0]
+    return label.replace("<b>", " ").replace("&lt;", "<")
+
+
+def test_before_a_grade_is_picked(client, ash, item):
+    check = checked(item)
+
+    page = page_of(client, url_of(check))
+
+    assert "<h1>It came back</h1> <p>Pick the grade it really got</p>" in page
+    assert picked(page, "company") == ["PSA"] and picked(page, "grade") == []
+    assert [v for v, _ in picks(page, "grade")] == [
+        "10", "9", "8.5", "8", "7.5", "7", "lower",
+    ]
+    assert chip(page) == "PSA ?"
+    assert "Remove this grade" not in page
+    assert f'href="{reverse("item", args=[item.pk])}?next=' in page
+    assert 'class="site-nav"' in page  # the bottom bar
+
+
+@pytest.mark.parametrize(
+    "company, grades, kept",
+    [
+        ("Beckett", ["10", "9.5", "9", "8.5", "8", "7.5", "7", "lower"], ["9.5"]),
+        ("PSA", ["10", "9", "8.5", "8", "7.5", "7", "lower"], []),
+        ("TAG", ["10", "9", "8.5", "8", "lower"], []),
+    ],
+)
+def test_a_tap_gets_that_companys_grades_and_saves_nothing(
+    client, ash, item, company, grades, kept
+):
+    check = checked(item)
+
+    page = page_of(
+        client,
+        url_of(check),
+        {"company": company, "grade": "9.5"},
+        headers={"HX-Request": "true"},
+    )
+
+    assert "<html" not in page and page.startswith('<div id="came-back">')
+    assert [v for v, _ in picks(page, "grade")] == grades
+    assert picked(page, "company") == [company] and picked(page, "grade") == kept
+    assert chip(page) == f"{company} {kept[0] if kept else '?'}"
+    assert not RealGrade.objects.exists()
+
+
+def test_every_button_has_an_id_so_the_keyboard_keeps_its_place(client, ash, item):
+    page = page_of(client, url_of(checked(item)))
+
+    ids = [part.split('"')[0] for part in page.split('type="radio" id="')[1:]]
+    assert len(ids) == len(set(ids)) == 10
+    assert 'hx-target="#came-back"' in page and 'hx-params="company,grade,next"' in page
+
+
+def test_saving_stays_on_the_page(client, ash, item):
+    check = checked(item)
+
+    response = client.post(url_of(check), {"company": "PSA", "grade": "9"})
+
+    assert response.status_code == 302
+    assert response["Location"].startswith(url_of(check) + "?next=")
+    page = page_of(client, response["Location"])
+    today = RealGrade.objects.get().saved_at
+    assert f"<p>Saved {today:%b} {today.day}, {today.year}</p>" in page
+    assert "The app&#x27;s highest was a PSA 10, so its limit held." in page
+    assert chip(page) == "PSA 9" and picked(page, "grade") == ["9"]
+    assert "Remove this grade" in page
+
+
+def test_lower_is_saved_as_no_grade(client, ash, item):
+    check = checked(item)
+
+    client.post(url_of(check), {"company": "TAG", "grade": "lower"})
+
+    saved = RealGrade.objects.get()
+    assert (saved.grade, saved.answer) == (None, "Below TAG 8")
+    assert chip(page_of(client, url_of(check))) == "TAG <8"
+
+
+def test_the_sentence_goes_when_another_grade_is_tapped(client, ash, item):
+    check = checked(item)
+    save_real_grade(check, "PSA", Decimal(9))
+
+    def tapped(grade):
+        data = {"company": "PSA", "grade": grade}
+        return page_of(client, url_of(check), data, headers={"HX-Request": "true"})
+
+    assert 'class="said"' in tapped("9") and 'class="said"' not in tapped("8")
+
+
+@pytest.mark.parametrize(
+    "data, problem",
+    [
+        ({"company": "PSA"}, "Pick the grade it got."),
+        ({"company": "PSA", "grade": ""}, "Pick the grade it got."),
+        ({"company": "PSA", "grade": "9.5"}, "PSA doesn&#x27;t give that grade."),
+        ({"company": "TAG", "grade": "7.5"}, "TAG doesn&#x27;t give that grade."),
+        ({"company": "Beckett", "grade": "6"}, "Beckett doesn&#x27;t give that grade."),
+        ({"company": "PSA", "grade": "9.0"}, "PSA doesn&#x27;t give that grade."),
+        ({"company": "CGC", "grade": "9"}, "Select a valid choice."),
+        ({"grade": "9"}, "Pick the company."),
+    ],
+)
+def test_the_server_refuses_a_grade(client, ash, item, data, problem):
+    check = checked(item)
+
+    response = client.post(url_of(check), data)
+
+    assert response.status_code == 200
+    assert problem in response.content.decode()
+    assert not RealGrade.objects.exists()
+
+
+def test_removing_it(client, ash, item):
+    check = checked(item)
+    save_real_grade(check, "PSA", Decimal(9))
+
+    assert client.get(url_of(check, "remove_grade")).status_code == 405
+    response = client.post(url_of(check, "remove_grade"))
+
+    assert response.status_code == 302 and not RealGrade.objects.exists()
+
+
+def test_someone_elses_check_is_not_found(client, django_user_model, item):
+    check = checked(item)
+    save_real_grade(check, "PSA", Decimal(9))
+    client.force_login(django_user_model.objects.create_user(username="gary"))
+
+    for response in (
+        client.get(url_of(check)),
+        client.post(url_of(check), {"company": "PSA", "grade": "8"}),
+        client.post(url_of(check, "remove_grade")),
+    ):
+        assert response.status_code == 404
+    assert RealGrade.objects.get().grade == 9
+
+
+def test_it_needs_a_login(client, item):
+    check = checked(item)
+
+    assert client.get(url_of(check)).status_code == 302
+
+
+@pytest.mark.parametrize("side", ["front", "back"])
+def test_a_check_with_one_side_has_no_page(client, ash, item, side):
+    check = saved_check(item, **{side: borders()})
+
+    assert client.get(url_of(check)).status_code == 404
+    assert client.post(url_of(check), {"company": "PSA", "grade": "9"}).status_code == 404
+    assert not RealGrade.objects.exists()

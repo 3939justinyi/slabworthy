@@ -33,6 +33,16 @@ urlpatterns = [
         views.graded_prices,
         name="graded_prices",
     ),
+    path(
+        "collection/<int:pk>/came-back/<uuid:visit>/",
+        views.came_back,
+        name="came_back",
+    ),
+    path(
+        "collection/<int:pk>/came-back/<uuid:visit>/remove/",
+        views.remove_grade,
+        name="remove_grade",
+    ),
     path("cards/add/", views.add_card_search, name="add_card_search"),
     path("cards/search/", views.card_search_results, name="card_search"),
     path("cards/from-photo/", views.card_from_photo, name="card_from_photo"),

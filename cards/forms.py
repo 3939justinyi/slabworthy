@@ -3,8 +3,15 @@ import io
 from django import forms
 from PIL import Image
 
-from . import look, photo_rules
-from .models import FLAW_ANSWERS, CenteringCheck, CollectionItem, FlawArea, Variant
+from . import look, photo_rules, real_grade
+from .models import (
+    FLAW_ANSWERS,
+    CenteringCheck,
+    CollectionItem,
+    FlawArea,
+    GradingCompany,
+    Variant,
+)
 from .queries import SHORT_SORT_NAMES, SORT_CHOICES
 
 
@@ -146,3 +153,46 @@ class OrderForm(forms.Form):
     selling_fee = forms.DecimalField(
         label="Selling fee (%)", min_value=0, max_value=100, decimal_places=2
     )
+
+
+def slab_choices(company, standards):
+    """[(the form's value, words on the button, the grade)] for one company:
+    every grade its slabs can carry, then "Lower".
+    """
+    lowest = min(s.grade for s in standards if s.company == company)
+    grades = [
+        (real_grade.number(grade), real_grade.number(grade), grade)
+        for grade in real_grade.slab_grades(company, lowest)
+    ]
+    return [*grades, ("lower", "Lower", None)]
+
+
+class RealGradeForm(forms.Form):
+    """The grade on a slab. When valid, cleaned_data["grade"] is a number, or
+    None for "Lower".
+    """
+
+    company = forms.ChoiceField(
+        choices=GradingCompany.choices,
+        error_messages={"required": "Pick the company."},
+    )
+    grade = forms.CharField(required=False)
+
+    def __init__(self, *args, standards, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.standards = standards
+
+    def clean(self):
+        company = self.cleaned_data.get("company")
+        picked = self.cleaned_data.get("grade")
+        if not company:
+            return self.cleaned_data
+        if not picked:
+            raise forms.ValidationError("Pick the grade it got.")
+        allowed = {
+            value: grade for value, _, grade in slab_choices(company, self.standards)
+        }
+        if picked not in allowed:
+            raise forms.ValidationError(f"{company} doesn't give that grade.")
+        self.cleaned_data["grade"] = allowed[picked]
+        return self.cleaned_data

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}It came back: {{ item.card.name }}{% endblock %}
+
+{# A header of its own, with a way back to the card. The bottom bar stays. #}
+{% block header %}
+  <header class="container check-header">
+    <a class="back" href="{% url 'item' item.pk %}?next={{ next|urlencode:'' }}" aria-label="Back to {{ item.card.name }}">{% include "icons/previous.html" %}</a>
+    <div>
+      <h1>It came back</h1>
+      <p>{% if saved %}Saved {{ saved.saved_at|date:"M j, Y" }}{% else %}Pick the grade it really got{% endif %}</p>
+    </div>
+    {% include "_nav.html" %}
+  </header>
+{% endblock %}
+
+{% block content %}
+  {% include "cards/_came_back_picker.html" %}
+{% endblock %}
