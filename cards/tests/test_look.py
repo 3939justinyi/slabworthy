@@ -108,3 +108,20 @@ def test_the_stylesheet_takes_every_color_from_its_list():
     after_the_list = CSS.read_text().split("--lift:", 1)[1].split("}", 1)[1]
 
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(", after_the_list)
+
+
+def test_focus_rings_contrast_with_what_they_sit_on():
+    # Mint on a white panel is hard to see.
+    css = CSS.read_text()
+
+    self_check = css.split(".asks .pick:has(input:focus-visible)")[1].split("}")[0]
+    panel = css.split(".answer button:focus-visible, .answer a.need:focus-visible")[1]
+
+    assert "var(--good)" in self_check
+    assert "var(--on-answer)" in panel.split("}")[0]
+
+
+def test_the_header_links_are_tall_enough_to_tap():
+    rule = CSS.read_text().split("a.header-link {")[1].split("}")[0]
+
+    assert "min-height: 44px" in rule

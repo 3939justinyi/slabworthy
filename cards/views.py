@@ -386,6 +386,7 @@ def _result(request, item, check, sides, standards, rules):
     )
     # The heading and rulers are about centering. The rest counts the self check.
     return shown | result.allowed(centered) | {
+        "short": result.short(ceilings[0]),  # PSA's, for an older check's line
         "questions": _questions(check),
         "grading": _grading(request, check, ceilings, judged),
     }
@@ -433,12 +434,13 @@ def _grading(request, check, ceilings, judged, *, form=None, problem=""):
     }
     can_look_up = pricetracker.is_set_up() and not is_demo(request.user)
     if judged:
-        first = judged["verdicts"][0]
         date = judged["graded_date"]
         raw = judged["raw"]
         context |= {
-            "headline": result.headline(first),
-            "reason": result.reason(first, raw.price_usd if raw else None),
+            "headline": result.headline(judged["verdicts"]),
+            "reason": result.reason(
+                judged["verdicts"], raw.price_usd if raw else None
+            ),
             "graded_date": date,
             "raw": judged["raw"],
             "companies": [
@@ -499,6 +501,9 @@ def _grading_response(request, item, visit, check, ceilings, judged, **extra):
         noted = queries.collection_items(request.user).get(pk=item.pk)
         graded.add_grading_notes([noted])
         context["card_note"] = noted
+        # An older check is folded to a line there, which gives its PSA grade.
+        if queries.newest_check(item).pk != check.pk:
+            context["line_grade"] = result.short(ceilings[0])
     return render(request, "cards/_grading.html", context)
 
 

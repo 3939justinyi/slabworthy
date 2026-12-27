@@ -61,7 +61,7 @@ def test_the_migration_fills_in_the_limits():
     one_way = CenteringStandard.objects.exclude(front_one_way_limit=None)
     assert [(str(s), s.front_one_way_limit) for s in one_way] == [("Beckett 9.5", 50)]
     assert set(CenteringStandard.objects.values_list("date_checked", flat=True)) == {
-        datetime.date(2026, 12, 24)
+        datetime.date(2026, 12, 27)  # rechecked, by 0015
     }
 
 

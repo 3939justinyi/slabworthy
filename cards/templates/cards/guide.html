@@ -5,7 +5,7 @@
 {% block content %}
   <div class="guide-title">
     <h1>Grading guide</h1>
-    <p>Each company's own rules{% if checked %}, checked {{ checked|date:"M j, Y" }}{% endif %}</p>
+    <p>Each company's published rules{% if checked %}, checked {{ checked|date:"M j, Y" }}{% endif %}</p>
   </div>
 
   <div class="sheet">
@@ -29,7 +29,7 @@
         {% endfor %}
       </tbody>
     </table>
-    {% for note in one_way %}<p>{{ note }}</p>{% endfor %}
+    <p>{{ centering_notes|join:" " }}</p>
 
     <h2 class="next">Corners, edges and surface</h2>
     <p>The highest grade each company's wording leaves open for a flaw. A card can still get less.</p>

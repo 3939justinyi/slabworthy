@@ -11,9 +11,8 @@ from .grading import PSA_FLAWS_ALLOWED, ratio_pair
 from .models import CLEAN, FLAW_ANSWERS, FlawArea, GradingCompany
 from .worth import a_grade
 
-# The centering table's rows. A grade such as Beckett's 9.5 goes in the row
-# above it when its company has nothing higher for that row.
-ROWS = (10, 9, 8)
+# Said under the centering table. It isn't a limit, so no row holds it.
+PSA_BENDS = "PSA can bend its limits a little for a card that looks good."
 WORDS = {1: "one", 2: "two", 3: "three"}
 # Where to look for each kind of flaw. The pictures are in templates/icons/.
 HINTS = {
@@ -34,12 +33,16 @@ def build(standards, rules):
         for company in GradingCompany
     }
     companies = [company for company in GradingCompany if ladders[company]]
+    # A row for every grade any company goes by.
+    rows = sorted(
+        {_row(s, ladders[c][0]) for c in companies for s in ladders[c]}, reverse=True
+    )
     centering = [
         {
-            "grade": row,
+            "grade": _number(row),
             "cells": [_limits(ladders[company], row) for company in companies],
         }
-        for row in ROWS
+        for row in rows
     ]
     # Such as Beckett's 9.5, for the grades the table shows.
     one_way = [
@@ -49,16 +52,17 @@ def build(standards, rules):
         for cell in row["cells"]
         if cell and cell["one_way"]
     ]
+    bends = [PSA_BENDS] if GradingCompany.PSA in companies else []
     lowest = {company: ladders[company][-1].grade for company in companies}
     sources = {rule.company: rule.source_url for rule in rules}
     return {
         "companies": [company.label for company in companies],
         "centering": centering,
-        "one_way": one_way,
+        "centering_notes": one_way + bends,
         "areas": _areas(rules, companies, lowest),
         "psa_flaws": _psa_flaws(),
         # The oldest, so the page never claims a later check than it had.
-        "checked": min((rule.date_checked for rule in rules), default=None),
+        "checked": min((x.date_checked for x in [*standards, *rules]), default=None),
         "sources": [
             {"company": company.label, "url": sources[company]}
             for company in companies
@@ -67,10 +71,19 @@ def build(standards, rules):
     }
 
 
+def _row(standard, top):
+    """The row a limit goes in: its grade's, except that a company's highest, if
+    it's a half grade such as Beckett's 9.5, goes with the whole grade above.
+
+    top is that company's highest CenteringStandard.
+    """
+    half = standard.grade % 1
+    return standard.grade + half if standard == top else standard.grade
+
+
 def _limits(ladder, row):
     """One company's cell in the centering table, or None."""
-    standard = next((s for s in ladder if s.grade == row), None)
-    standard = standard or next((s for s in ladder if row - 1 < s.grade < row), None)
+    standard = next((s for s in ladder if _row(s, ladder[0]) == row), None)
     if standard is None:
         return None
     one_way = standard.front_one_way_limit

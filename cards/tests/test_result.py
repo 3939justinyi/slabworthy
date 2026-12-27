@@ -204,6 +204,35 @@ def test_older_checks_are_folded_to_a_line(client, item):
     assert page.index("Centering allows a PSA 10") < page.index('<span class="line">')
 
 
+def test_an_older_line_gives_the_grade_after_the_self_check(client, item):
+    older = saved_check(item, front=borders(), back=borders())
+    older.corners, older.edges, older.surface = "small", "none", "none"
+    older.save()
+    saved_check(item, front=borders(), back=borders())
+
+    page = card_page(client, item)
+
+    line = page.split('<span class="line">')[1].split("</summary>")[0]
+    assert strip_tags(line).strip().endswith(", PSA 8")  # its centering allows a 10
+
+
+def test_a_tap_on_an_older_check_changes_its_line(client, item):
+    older = saved_check(item, front=borders(), back=borders())
+    newest = saved_check(item, front=borders(), back=borders())
+
+    def tap(check):
+        return client.post(
+            reverse("self_check", args=[item.pk]),
+            {"visit": str(check.visit), "corners": "small"},
+            headers={"HX-Current-URL": f"http://testserver/collection/{item.pk}/"},
+        ).content.decode()
+
+    assert (
+        f'id="line-grade-{older.visit}" hx-swap-oob="true">PSA 8</span>' in tap(older)
+    )
+    assert "line-grade" not in tap(newest)  # shown in full, with no line
+
+
 # Each answer's sentence.
 
 
@@ -250,8 +279,71 @@ def verdict(answer, *gains, why=""):
     ids=["worth-it", "only-if", "too-close", "not-worth-it", "cant-say"],
 )
 def test_each_answers_words(verdict, headline, sentence):
-    assert result.headline(verdict) == headline
-    assert result.reason(verdict) == sentence
+    assert result.headline([verdict]) == headline
+    assert result.reason([verdict]) == sentence
+
+
+# Short of every company losing, the ones that do are named.
+
+
+def of(company, answer):
+    """A company's Verdict: one that loses, or one with nothing to go on."""
+    if answer == worth.CANT_SAY:
+        return Verdict(company, answer, "There's no raw price for this card.")
+    return Verdict(
+        company, answer, "",
+        (Graded(Decimal(10), Decimal(500), 10, Decimal("-24.10")),),
+    )
+
+
+@pytest.mark.parametrize(
+    "answers, headline, end",
+    [
+        (
+            [("PSA", worth.NOT_WORTH_IT), ("Beckett", worth.CANT_SAY),
+             ("TAG", worth.CANT_SAY)],
+            "Not worth grading at PSA",
+            "raw. Can't say for Beckett or TAG.",
+        ),
+        (
+            [("PSA", worth.NOT_WORTH_IT), ("Beckett", worth.NOT_WORTH_IT),
+             ("TAG", worth.CANT_SAY)],
+            "Not worth grading at PSA or Beckett",
+            "raw. Can't say for TAG.",
+        ),
+        (
+            # Named in the pages' order, whichever loses least.
+            [("TAG", worth.NOT_WORTH_IT), ("PSA", worth.NOT_WORTH_IT),
+             ("Beckett", worth.CANT_SAY)],
+            "Not worth grading at PSA or TAG",
+            "raw. Can't say for Beckett.",
+        ),
+        (
+            [("PSA", worth.NOT_WORTH_IT), ("Beckett", worth.NOT_WORTH_IT),
+             ("TAG", worth.NOT_WORTH_IT)],
+            "Not worth grading",
+            "next to selling it raw.",
+        ),
+    ],
+    ids=["psa", "psa-or-beckett", "psa-or-tag", "all-three"],
+)
+def test_not_worth_it_names_who_loses(answers, headline, end):
+    verdicts = [of(company, answer) for company, answer in answers]
+
+    assert result.headline(verdicts) == headline
+    assert result.reason(verdicts).endswith(end)
+
+
+def test_the_page_names_who_loses(client, item):
+    saved_check(item, front=borders(), back=borders())
+    save_prices(item, {("PSA", "10"): 120, ("PSA", "9"): 100})  # none for the others
+
+    page = card_page(client, item)
+
+    assert (
+        '<p class="verdict">Not worth grading at PSA</p> <p>Even a PSA 10 loses '
+        "$52.64 next to selling it raw. Can't say for Beckett or TAG.</p>"
+    ) in page
 
 
 @pytest.mark.parametrize(
@@ -272,7 +364,11 @@ def test_each_answers_words(verdict, headline, sentence):
             "$85.65.",
         ),
         (
-            {("PSA", "10"): 120, ("PSA", "9"): 100},
+            {
+                ("PSA", "10"): 120, ("PSA", "9"): 100,
+                ("Beckett", "9.5"): 100, ("Beckett", "9"): 100,
+                ("TAG", "10"): 100, ("TAG", "9"): 100,
+            },
             "Not worth grading",
             "Even a PSA 10 loses $52.64 next to selling it raw.",
         ),

@@ -61,8 +61,21 @@ def test_the_centering_table_shows_the_limits(client):
         ["Grade", "PSA", "Beckett", "TAG"],
         ["10", "55/45 back 75/25", "55/45 back 60/40 for a 9.5", "55/45 back 65/35"],
         ["9", "60/40 back 90/10", "55/45 back 70/30", "60/40 back 75/25"],
+        ["8.5", "", "", "62.5/37.5 back 85/15"],
         ["8", "65/35 back 90/10", "60/40 back 80/20", "65/35 back 95/5"],
+        ["7", "70/30 back 90/10", "65/35 back 90/10", ""],
     ]
+
+
+def test_a_grade_added_in_the_admin_gets_a_row(client):
+    standard = CenteringStandard.objects.get(company="PSA", grade=7)
+    standard.pk, standard.grade, standard.front_limit = None, 7.5, 68
+    standard.save()
+
+    table = rows(guide(client).split('class="limits">')[1].split("</table>")[0])
+
+    assert [row[0] for row in table[1:]] == ["10", "9", "8.5", "8", "7.5", "7"]
+    assert table[5] == ["7.5", "68/32 back 90/10", "", ""]
 
 
 def test_the_flaw_tables_show_the_rules(client):
@@ -80,6 +93,7 @@ def test_it_shows_what_is_in_the_database(client):
     )
     FlawRule.objects.filter(company="PSA").update(source_url="https://example.com/psa")
     FlawRule.objects.update(date_checked=datetime.date(2027, 3, 1))
+    CenteringStandard.objects.update(date_checked=datetime.date(2027, 3, 1))
 
     page = guide(client)
 
@@ -96,10 +110,21 @@ def test_one_rule_checked_again_doesnt_redate_the_page(client):
     assert "checked Dec 27, 2026" in guide(client)
 
 
+def test_the_date_is_the_oldest_from_both_tables(client):
+    CenteringStandard.objects.filter(company="PSA", grade=7).update(
+        date_checked=datetime.date(2026, 11, 2)
+    )
+
+    assert "Each company's published rules, checked Nov 2, 2026" in guide(client)
+
+
 def test_it_says_what_is_asked_of_one_direction_and_how_psa_counts(client):
     page = guide(client)
 
-    assert "Beckett&#x27;s 9.5 also needs one direction at 50/50." in page
+    assert (
+        "<p>Beckett&#x27;s 9.5 also needs one direction at 50/50. PSA can bend its "
+        "limits a little for a card that looks good.</p>"
+    ) in page
     assert "PSA also counts flaws. A 9 allows one and an 8 allows two." in page
 
 

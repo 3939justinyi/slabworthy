@@ -197,7 +197,7 @@ def test_the_three_cards_show_three_different_answers_without_a_tap(
     assert said == {
         "Rayquaza ex": "Worth grading at PSA",
         "Pikachu ex": "Only worth it as a PSA 10",
-        "Umbreon VMAX": "Not worth grading",
+        "Umbreon VMAX": "Not worth grading at PSA or TAG",  # no Beckett sales
     }
     assert three_cards.calls == []
 

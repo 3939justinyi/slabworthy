@@ -91,8 +91,9 @@ This is a portfolio project and the owner needs to be able to explain every file
   price is the note My Collection shows (`cards/_card_note.html`), which jumps to
   the answer it's from. A tap on that page's self check or price buttons swaps
   the note too, told apart from the check page by `HX-Current-URL`. The newest
-  check is shown in full and each older one folded to a line; if the newest has
-  one side only, the newest full one is left open
+  check is shown in full and each older one folded to a line, with its PSA grade
+  after the self check; if the newest has one side only, the newest full one is
+  left open
 - When "Can't say" is for lack of sales, the panel names the company and grade
   and the price it would have to sell for to break even
 - The self check (`cards/_self_check.html`): corners, edges and surface, asked
@@ -109,7 +110,9 @@ This is a portfolio project and the owner needs to be able to explain every file
   is the one that holds that company lowest
 - The answer panel starts with each company's highest grade ("if the rest is
   clean" until all three are answered) and why PSA's. Then the first company's
-  answer, in the words My Collection's notes use, and one sentence why. With
+  answer, in the words My Collection's notes use, and one sentence why. "Not
+  worth grading" alone means all three lose; if another company is "Can't say",
+  the ones that lose are named, and the sentence ends with who can't say. With
   graded prices from the last
   30 days it shows without a tap, so the page and the note agree; over a week old
   they also get "Get new prices". With none, or older, there's "Show graded
@@ -124,8 +127,10 @@ This is a portfolio project and the owner needs to be able to explain every file
 - Photo buttons (`cards/_photo_input.html`, on the check page and Add Card): the
   real file input is hidden from sight but still takes focus, and its label is
   the button. The input, its label and `.upload-failed` have to stay siblings
-- The grading guide (`/guide/`, open to anyone): a centering table for grades
-  10, 9 and 8, then what each flaw allows, with why folded. `cards/guide.py`
+- The grading guide (`/guide/`, open to anyone): a centering table with a row for
+  every grade a company goes by (Beckett's 9.5 goes in the 10 row), then what each
+  flaw allows, with why folded. It's dated by the oldest check in either table.
+  `cards/guide.py`
   builds it from the `CenteringStandard` and `FlawRule` rows, so no rule is
   typed twice; the pictures are `icons/flaw_*.html`, colored by the list in the
   stylesheet. The landing page and the answer panel ("See what each grade

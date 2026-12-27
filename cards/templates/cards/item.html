@@ -41,7 +41,7 @@
     {% else %}
       <details class="fold older{% if forloop.counter == 2 %} first-older{% endif %}"{% if entry.answers_note %} open{% endif %}>
         <summary>
-          <span class="line">{{ entry.check.checked_at|date:"M j, Y" }}{% if entry.check.label %}, {{ entry.check.label }}{% endif %}{% if entry.result.short %}, <span class="nowrap">{{ entry.result.short }}</span>{% elif entry.result.missing == "back" %}, front only{% elif entry.result.missing == "front" %}, back only{% endif %}</span>
+          <span class="line">{{ entry.check.checked_at|date:"M j, Y" }}{% if entry.check.label %}, {{ entry.check.label }}{% endif %}{% if entry.result.short %}, {% include "cards/_line_grade.html" with visit=entry.check.visit words=entry.result.short %}{% elif entry.result.missing == "back" %}, front only{% elif entry.result.missing == "front" %}, back only{% endif %}</span>
           {% if entry.check.is_sample %}<span class="sample-tag">Sample</span>{% endif %}
         </summary>
         <div class="older-check">

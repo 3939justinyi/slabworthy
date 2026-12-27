@@ -1,0 +1,3 @@
+{# An older check's highest PSA grade, in its folded line. oob is set when a tap #}
+{# on the self check may have changed it. Needs visit and words. #}
+<span class="nowrap" id="line-grade-{{ visit }}"{% if oob %} hx-swap-oob="true"{% endif %}>{{ words }}</span>

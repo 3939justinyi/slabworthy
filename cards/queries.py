@@ -208,6 +208,11 @@ def centering_check(item, visit):
     return CenteringCheck.objects.filter(item=item, visit=visit).first()
 
 
+def newest_check(item):
+    """The item's most recent check, or None."""
+    return item.centering_checks.order_by("-checked_at", "-pk").first()
+
+
 def has_checked(user):
     """Whether the user has a saved check of their own. Sample ones don't count."""
     return CenteringCheck.objects.filter(item__user=user, is_sample=False).exists()
