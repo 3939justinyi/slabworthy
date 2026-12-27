@@ -776,6 +776,43 @@ main details.manage { margin-top: 26px; }
 /* Pico rings a link with a shadow. The outlined one already uses its shadow. */
 .answer a.need:not(.second):focus-visible { box-shadow: none; }
 
+/* A check with a real grade: what was seen, then what it got. */
+.saw {
+  margin: 0 -10px;
+  padding: 4px 14px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.saw div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+.saw div:first-child { border-top: 0; }
+.saw dt { color: var(--soft); font-weight: 400; }
+.saw dd { margin: 0; color: var(--strong); font-weight: 700; text-align: right; }
+.answer.got a.need { margin-top: 16px; } /* No button above it */
+
+/* The row that leads to It came back. */
+a.go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  margin: 8px -10px 0;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+a.go svg { flex: none; width: 14px; height: 14px; }
+a.go:focus-visible { outline: 2px solid var(--good); outline-offset: 2px; box-shadow: none; }
+
 /* A panel folded to one line, with a chevron that points down until it opens. */
 main details.fold {
   --pico-accordion-close-summary-color: var(--strong);

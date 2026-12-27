@@ -1,7 +1,8 @@
 {# One check's result: what the centering allows, a ruler for each ratio, the #}
-{# self check and whether grading is worth it. With one side measured it's that side's rulers #}
-{# and what's still needed. Needs shown, item and visit. past is set for a #}
-{# check in the history, which can't take another photo. #}
+{# self check and whether grading is worth it. A check with a real grade has #}
+{# what was seen and what it got instead. With one side measured it's that #}
+{# side's rulers and what's still needed. Needs shown, item and visit. past is #}
+{# set for a check in the history, which can't take another photo. #}
 <section class="result">
   {% if shown.heading %}
     <h2>{{ shown.heading }}</h2>
@@ -31,9 +32,26 @@
     </div>
   {% endfor %}
 </section>
-{% if shown.grading %}
+{% if shown.real %}
+  <section class="look">
+    <h2>What you saw</h2>
+    <p>Kept as it was when you saved the grade.</p>
+  </section>
+  <dl class="saw">
+    {% for area, picked in shown.saw %}
+      <div><dt>{{ area }}</dt><dd>{{ picked }}</dd></div>
+    {% endfor %}
+  </dl>
+  <div{% if answer_here %} id="answer"{% endif %}>
+    {% include "cards/_real_grade.html" with real=shown.real %}
+  </div>
+{% elif shown.grading %}
   {% include "cards/_self_check.html" %}
   <div aria-live="polite"{% if answer_here %} id="answer"{% endif %}>
     {% include "cards/_grading.html" with grading=shown.grading %}
   </div>
+  {# Only on the card's page: a check just made hasn't been to a grader. #}
+  {% if past %}
+    <a class="go" href="{% url 'came_back' item.pk visit %}?next={{ next|urlencode:'' }}">Back from grading? Add its grade {% include "icons/next.html" %}</a>
+  {% endif %}
 {% endif %}

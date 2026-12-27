@@ -1,0 +1,11 @@
+{# What a check's card really got, where the grading answer was. Needs item, #}
+{# visit and real. kept is set when a tap was refused because of it. #}
+<div class="grading">
+  <div class="answer got">
+    <p class="question">What it really got</p>
+    <p class="verdict">{{ real.answer }}</p>
+    <p>{{ real.sentence }}</p>
+    {% if kept %}<p class="problem" role="alert">This check has a real grade, so its answers are kept as they were.</p>{% endif %}
+    <a class="need second" href="{% url 'came_back' item.pk visit %}?next={{ next|urlencode:'' }}">Change this grade</a>
+  </div>
+</div>

@@ -70,6 +70,7 @@
     <form method="post" action="{% url 'remove_item' item.pk %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next }}">
+      {% if history %}<p>Its checks and real grades go with it.</p>{% endif %}
       <button type="submit" class="contrast">Yes, remove it</button>
     </form>
   </details>

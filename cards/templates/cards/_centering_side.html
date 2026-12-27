@@ -40,7 +40,7 @@
   <div aria-live="polite">
     {% if result.refusal %}
       <p><mark>{{ result.refusal }}</mark></p>
-      <p>Take or choose the {{ side }} photo again above.</p>
+      {% if not kept %}<p>Take or choose the {{ side }} photo again above.</p>{% endif %}
       {% if saved %}
         <p>
           Your earlier {{ side }} result is still saved: left

@@ -333,5 +333,7 @@ def centering_history(item):
                 (side, saved_centering(check, side)) for side in CenteringCheck.SIDES
             ],
         }
-        for check in item.centering_checks.order_by("-checked_at", "-pk")
+        for check in item.centering_checks.select_related("real_grade").order_by(
+            "-checked_at", "-pk"
+        )
     ]

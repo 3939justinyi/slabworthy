@@ -69,6 +69,10 @@ from .security import client_ip
 
 POCKETS_A_PAGE = 9  # in the binder
 NEWEST_GRADES = 4  # shown under the form on It came back
+KEPT_PHOTOS = (
+    "This check has a real grade, so its photos are kept. Remove the grade to "
+    "change them."
+)
 
 # What the self check asks about each area.
 FLAW_QUESTIONS = {
@@ -310,7 +314,10 @@ def centering_side(request, pk, side):
         return HttpResponseBadRequest("Reload the page and try again.")
 
     use_sample = has_sample_photos(request.user, item)
-    photo, refusal = _photo(request, side, use_sample)
+    before = queries.centering_check(item, visit)
+    kept = bool(before and queries.saved_grade(before))
+    # A graded check's photo isn't even read.
+    photo, refusal = (None, KEPT_PHOTOS) if kept else _photo(request, side, use_sample)
     if photo is None:
         result = photo_check.Result(refusal=refusal)
     else:
@@ -341,6 +348,7 @@ def centering_side(request, pk, side):
         "thin_top": item.card.supertype in grading.THIN_TOP,
         "swap_result": True,
         "use_sample": use_sample,
+        "kept": kept,
     }
     response = render(request, "cards/_centering_side.html", context)
     if result.found:
@@ -388,6 +396,13 @@ def _result(request, item, check, sides, standards, rules):
     if missing:
         return shown | {"missing": missing[0]}
     centered, ceilings = _ceilings(item, check, sides, standards, rules)
+    if real := queries.saved_grade(check):
+        # Nothing is judged again: the answers are shown as they were left.
+        return shown | result.allowed(centered) | {
+            "real": real,
+            "saw": _saw(check),
+            "short": real.graded_words,
+        }
     judged = graded.shown_unasked(
         item, ceilings, standards, any_age=is_demo(request.user)
     )
@@ -421,6 +436,14 @@ def _questions(check):
                 for value, label in FLAW_ANSWERS[area]
             ],
         }
+        for area in FlawArea
+    ]
+
+
+def _saw(check):
+    """[(area, what was picked)] for a check that no longer asks."""
+    return [
+        (area.label, dict(FLAW_ANSWERS[area]).get(getattr(check, area), "Not answered"))
         for area in FlawArea
     ]
 
@@ -493,6 +516,14 @@ def _checked_both_sides(request, pk):
     return item, visit, check, sides
 
 
+def _kept(request, item, visit, real):
+    """The answer to a tap on a check that has had a real grade saved since the
+    page was opened: nothing changes, and the grade takes the panel's place.
+    """
+    context = {"item": item, "visit": visit, "real": real, "kept": True}
+    return render(request, "cards/_real_grade.html", context)
+
+
 def _grading_response(request, item, visit, check, ceilings, judged, **extra):
     """The answer panel and its folds, to swap in where they were."""
     context = {
@@ -528,6 +559,8 @@ def graded_prices(request, pk):
     if found is None:
         return HttpResponseBadRequest("Reload the page and try again.")
     item, visit, check, sides = found
+    if real := queries.saved_grade(check):
+        return _kept(request, item, visit, real)  # and nothing is looked up
     standards = queries.centering_standards()
     _, ceilings = _ceilings(item, check, sides, standards, queries.flaw_rules())
 
@@ -578,6 +611,8 @@ def self_check(request, pk):
     if found is None:
         return HttpResponseBadRequest("Reload the page and try again.")
     item, visit, check, sides = found
+    if real := queries.saved_grade(check):
+        return _kept(request, item, visit, real)
     answers = SelfCheckForm(request.POST)
     if not answers.is_valid():
         return HttpResponseBadRequest("Pick one of the answers shown.")
