@@ -3,6 +3,17 @@
 {# visit, grading and thin_top. #}
 <div class="grading">
   <div class="answer">
+    <p class="question">{{ grading.highest.title }}</p>
+    <dl>
+      {% for company in grading.highest.grades %}
+        <div>
+          <dt>{{ company.company }}</dt>
+          <dd>{% if company.below %}<small>below</small> {% endif %}{{ company.grade }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+    <p class="because">{{ grading.highest.because }}</p>
+    <hr>
     <p class="question">Is grading worth it?</p>
     {% if grading.headline %}
       <p class="verdict">{{ grading.headline }}</p>
@@ -79,9 +90,9 @@
     {% if grading.headline %}
       <p>
         <small>
-          It's an estimate: the grade depends on corners, edges and surface as
-          well as centering, and prices move. Sales are from eBay and Fanatics
-          Collect, by way of Pokémon Price Tracker.
+          It's an estimate: a grader looks far closer than you or a photo can,
+          and prices move. Sales are from eBay and Fanatics Collect, by way of
+          Pokémon Price Tracker.
         </small>
       </p>
     {% endif %}
@@ -101,6 +112,7 @@
         {% for field in grading.form %}
           {% for error in field.errors %}<p><mark>{{ field.label }}: {{ error }}</mark></p>{% endfor %}
         {% endfor %}
+        <div class="order-numbers">
         <label>
           {{ grading.form.cards.label }}
           <input type="number" name="cards" value="{{ grading.form.cards.value }}" min="1" max="1000" step="1" required>
@@ -113,6 +125,7 @@
           {{ grading.form.selling_fee.label }}
           <input type="number" name="selling_fee" value="{{ grading.form.selling_fee.value }}" min="0" max="100" step="0.01" required>
         </label>
+        </div>
         <button type="submit" class="secondary outline">Recalculate</button>
       </form>
     </details>

@@ -159,6 +159,14 @@ def save_sample_check(item, visit, front, back):
     return check
 
 
+def save_answers(check, answers):
+    """Save the self check's picked answers. answers is {area: answer}."""
+    picked = {area: answer for area, answer in answers.items() if answer}
+    for area, answer in picked.items():
+        setattr(check, area, answer)
+    check.save(update_fields=list(picked))
+
+
 def save_label(check, label):
     check.label = label
     check.save(update_fields=["label"])

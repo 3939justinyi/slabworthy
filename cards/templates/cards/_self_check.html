@@ -1,0 +1,27 @@
+{# The three things a photo can't show. A tap saves the answer and replaces the #}
+{# panel under it, sending along the order's numbers if the page has them. Each #}
+{# check has a form of its own, which keeps its radios apart from the next's. #}
+<section class="look">
+  <h2>Your turn to look</h2>
+  <p>A photo can't show these. Hold the card under a bright light and check both sides.</p>
+</section>
+<form class="asks"
+      hx-post="{% url 'self_check' item.pk %}"
+      hx-trigger="change, submit"
+      hx-include="next .order-numbers"
+      hx-target="next .grading"
+      hx-swap="outerHTML"
+      hx-sync="this:queue last">
+  {% csrf_token %}
+  <input type="hidden" name="visit" value="{{ visit }}">
+  {% for asked in shown.questions %}
+    <fieldset>
+      <legend><strong>{{ asked.title }}</strong> {{ asked.question }}</legend>
+      <div class="picks">
+        {% for value, label, picked in asked.choices %}
+          <label class="pick"><input type="radio" name="{{ asked.area }}" value="{{ value }}" autocomplete="off"{% if picked %} checked{% endif %}>{{ label }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+</form>

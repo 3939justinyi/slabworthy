@@ -1,14 +1,15 @@
-"""The highest grade a card's centering allows at each company.
+"""The highest grade a card can get at each company.
 
 centering_ceilings() compares the ratios from a check with the limits in
-CenteringStandard. It covers centering only, so it isn't a predicted grade:
-corners, edges and surface count too. Nothing here reads or writes the database.
+CenteringStandard. highest_ceilings() then lowers that for the flaws the owner
+says they can see, by the FlawRules. Neither is a predicted grade: it's the most
+a grader could give. Nothing here reads or writes the database.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from .models import Card, GradingCompany
+from .models import CLEAN, Card, FlawArea, GradingCompany
 from .worth import a_grade
 
 # The check is about 1 point off on average, so a limit of 50/50 is met by 52/48.
@@ -19,10 +20,15 @@ EVEN_COUNTS_AS = 52
 # their fronts can't be judged that way.
 THIN_TOP = (Card.Supertype.TRAINER, Card.Supertype.ENERGY)
 
+# PSA also counts flaws: (grade, how many it allows). One flaw is left to its own
+# rule. Two or more hold a card to a grade that allows that many.
+PSA_FLAWS_ALLOWED = ((9, 1), (8, 2), (7, 3))
+NUMBERS = {2: "two", 3: "three"}
+
 
 @dataclass(frozen=True)
 class Ceiling:
-    """One company's highest grade for a card, and what keeps it from the next."""
+    """One company's highest grade for a card, and what holds it there."""
 
     company: str
     grade: Decimal | None  # None: under the lowest grade listed
@@ -67,6 +73,59 @@ def centering_ceilings(front, back, supertype, standards):
             Ceiling(company.label, reached, ladder[-1].grade, held_by)
         )
     return ceilings
+
+
+def highest_ceilings(ceilings, answers, rules, standards):
+    """centering_ceilings' answer, lowered by the flaws the owner picked.
+
+    answers is {area: the picked answer or ""}, and rules every FlawRule. Each
+    company gets the lowest of what its centering allows, what each flaw allows
+    and, for PSA, what that many flaws allow. held_by says which of those it was,
+    the first in that order if two come to the same grade.
+    """
+    flaws = [
+        (area, answers[area])
+        for area in FlawArea.values
+        if answers.get(area) not in (None, "", CLEAN)
+    ]
+    by_flaw = {(rule.company, rule.area, rule.answer): rule for rule in rules}
+    found = []
+    for ceiling in ceilings:
+        ladder = sorted(
+            (s.grade for s in standards if s.company == ceiling.company),
+            reverse=True,
+        )
+        # (the most this allows, why). None is below every grade listed.
+        limits = [(ceiling.grade, ceiling.held_by)]
+        for area, answer in flaws:
+            rule = by_flaw.get((ceiling.company, area, answer))
+            if rule:
+                limits.append((rule.best_grade, rule.reason))
+        if ceiling.company == GradingCompany.PSA and len(flaws) > 1:
+            limits.append(_count_limit(len(flaws)))
+        cap, why = min(limits, key=lambda limit: _height(limit[0]))
+        # A rule may name a grade we don't list, which rounds down to one we do.
+        reached = None
+        if cap is not None:
+            reached = next((grade for grade in ladder if grade <= cap), None)
+        found.append(replace(ceiling, grade=reached, held_by=why))
+    return found
+
+
+def _count_limit(count):
+    """(PSA's highest grade with this many flaws, why)."""
+    grade = max(
+        Decimal(grade) for grade, allowed in PSA_FLAWS_ALLOWED if allowed >= count
+    )
+    return grade, (
+        f"{a_grade(grade).capitalize()} is as high as PSA goes with "
+        f"{NUMBERS[count]} flaws."
+    )
+
+
+def _height(grade):
+    """A grade for comparing, with below every grade listed as the lowest."""
+    return Decimal(0) if grade is None else grade
 
 
 def _misses(standard, front, back, judge_top):

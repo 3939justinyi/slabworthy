@@ -3,9 +3,10 @@
 Slabworthy is a web app for tracking a Pokémon card collection: add cards from
 the TCGdex catalog with their variant and condition, and see what they're worth
 at TCGplayer market prices. A photo of a card's front is enough to find it. Each
-card also has a centering check from phone photos, which shows the highest grade
-that centering allows at PSA, Beckett and TAG, and estimates whether grading the
-card is worth the fee. Uploaded photos are never written to disk.
+card also has a centering check from phone photos and a three-question check of
+its corners, edges and surface by eye. Together they give the highest grade left
+open at PSA, Beckett and TAG, and an estimate of whether grading the card is
+worth the fee. Uploaded photos are never written to disk.
 
 **Live: <https://slabworthy-production.up.railway.app>** (the demo button needs
 no sign up). In the demo, start with the "Things to try" list above the cards. It
@@ -114,8 +115,14 @@ have only been tried on made-up readings.
 
 ## Is grading worth it?
 
+A card's highest grade at a company is the lowest of two things: what its
+measured centering allows, and what each flaw you say you can see allows. The
+flaw rules are each company's own wording, kept in the database with their
+source links. PSA also counts flaws, so two hold a card to an 8 and three to
+a 7. A question left unanswered counts as clean.
+
 For each company the app works out the gain or loss against selling the card raw,
-at the grade its centering allows and at the next grade down:
+at that highest grade and at the next grade down:
 
     (graded price - raw price) x (1 - selling fee) - grading fee - share of shipping
 
@@ -124,15 +131,15 @@ The answer is the first of these that applies
 
 | Answer | When |
 |---|---|
-| Can't say | The card isn't marked Near Mint, or has no raw price, no price at the allowed grade, or no service level that will take it |
-| Not worth it | It loses money even at the allowed grade |
+| Can't say | The card isn't marked Near Mint, or has no raw price, no price at the highest grade, or no service level that will take it |
+| Not worth it | It loses money even at the highest grade |
 | Can't say | Either grade has no price or fewer than 3 sales, or there's no grade below |
 | Too close to call | The gain or loss at the lower grade is within 10% of that grade's price |
 | Worth it | It makes money even at the lower grade |
-| Only if it gets a 10 (or the allowed grade) | Everything else |
+| Only if it gets a 10 (or the highest grade) | Everything else |
 
 - The grading fee is the company's cheapest open service level that covers the
-  card's price at the allowed grade and accepts that many cards. Members-only
+  card's price at the highest grade and accepts that many cards. Members-only
   levels are never picked.
 - It starts from 1 card, $30 shipping for the whole order both ways and a 13.25%
   selling fee (eBay's for trading cards). Changing them costs no price lookup.
@@ -140,9 +147,10 @@ The answer is the first of these that applies
   to break even: raw price + (grading fee + share of shipping) / (1 - selling
   fee), using the cheapest open level that takes a card worth that much.
 - Companies are listed best first: by answer (Worth it, Only if, Too close, Not
-  worth it, Can't say), then by the gain at the allowed grade. "Can't say" is
+  worth it, Can't say), then by the gain at the highest grade. "Can't say" is
   last because it tells the least.
-- It's an estimate. Only centering has been checked, and prices move.
+- It's an estimate. A grader looks far closer than a phone photo or you can,
+  and prices move.
 
 ## Design choices worth asking about
 

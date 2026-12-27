@@ -29,7 +29,7 @@ class NoDemoLookups(Exception):
 def estimate(item, ceilings, standards, order, *, may_look_up):
     """Each company's grading verdict on this card, best first, and its prices.
 
-    ceilings is what grading.centering_ceilings returned, and order a
+    ceilings is what grading.highest_ceilings returned, and order a
     worth.Order. Raises NoDemoLookups, or what pricetracker and tcgdex raise.
     """
     wanted = _wanted_grades(ceilings, standards)
@@ -97,9 +97,9 @@ def add_grading_notes(items):
     """Set .grading_note on each item: a Note, or None for nothing to say.
 
     items come from queries.collection_items. An item is judged by its newest
-    check with both sides and the graded prices saved for its card and variant,
-    with the numbers the card's page starts with. The number of queries is the
-    same however many items there are.
+    check with both sides, its self check included, and the graded prices saved
+    for its card and variant, with the numbers the card's page starts with. The
+    number of queries is the same however many items there are.
     """
     for item in items:
         item.grading_note = None
@@ -110,6 +110,7 @@ def add_grading_notes(items):
     since = timezone.localdate() - NOTE_PRICES_FOR
     saved = queries.graded_prices_since(checked, since)
     standards = queries.centering_standards()
+    rules = queries.flaw_rules()
     fees = queries.grading_fees()
     for item in checked:
         prices = saved.get((item.card_id, item.variant))
@@ -119,8 +120,11 @@ def add_grading_notes(items):
             queries.saved_centering(checks[item.pk], side)
             for side in CenteringCheck.SIDES
         )
-        ceilings = grading.centering_ceilings(
-            front, back, item.card.supertype, standards
+        ceilings = grading.highest_ceilings(
+            grading.centering_ceilings(front, back, item.card.supertype, standards),
+            checks[item.pk].answers,
+            rules,
+            standards,
         )
         verdicts = _verdicts(
             item,

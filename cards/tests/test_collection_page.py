@@ -168,9 +168,9 @@ def test_query_count_does_not_grow_with_the_collection(
         item = add(user, f"Card {n}", price="1.00")
         saved_check(item, front=borders(), back=borders())
 
-    # Session, user, types, the page's two, total and summary, then four for the
-    # notes: checks, graded prices, limits and fees. However many rows.
-    with django_assert_max_num_queries(12):
+    # Session, user, types, the page's two, total and summary, then five for the
+    # notes: checks, graded prices, limits, flaw rules and fees. However many rows.
+    with django_assert_max_num_queries(13):
         client.get(URL)
 
 

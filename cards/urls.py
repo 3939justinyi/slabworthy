@@ -23,6 +23,11 @@ urlpatterns = [
         name="centering_side",
     ),
     path(
+        "collection/<int:pk>/self-check/",
+        views.self_check,
+        name="self_check",
+    ),
+    path(
         "collection/<int:pk>/graded-prices/",
         views.graded_prices,
         name="graded_prices",

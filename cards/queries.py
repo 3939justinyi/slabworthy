@@ -24,6 +24,7 @@ from .models import (
     CenteringCheck,
     CenteringStandard,
     CollectionItem,
+    FlawRule,
     GradedPrice,
     GradedPriceLookup,
     GradingFee,
@@ -237,6 +238,11 @@ def priced_variants(date):
 def centering_standards():
     """Every company's centering limits. They're the same for every user."""
     return list(CenteringStandard.objects.all())
+
+
+def flaw_rules():
+    """What every company allows a flawed card. They're the same for every user."""
+    return list(FlawRule.objects.all())
 
 
 def graded_lookup_date(card, variant):

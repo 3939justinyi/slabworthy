@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -100,13 +101,45 @@ class CollectionItem(models.Model):
         )
 
 
+class FlawArea(models.TextChoices):
+    """The parts of a card a grader looks at that a photo can't measure."""
+
+    CORNERS = "corners", "Corners"
+    EDGES = "edges", "Edges"
+    SURFACE = "surface", "Surface"
+
+
+CLEAN = "none"  # the answer that holds no grade back
+
+# What can be picked for each area: (stored value, words on the button).
+FLAW_ANSWERS = {
+    FlawArea.CORNERS: [
+        (CLEAN, "All sharp"),
+        ("small", "1 or 2 whitened"),
+        ("worn", "Worse"),
+    ],
+    FlawArea.EDGES: [
+        (CLEAN, "None"),
+        ("small", "A speck or two"),
+        ("worn", "Easy to see"),
+    ],
+    FlawArea.SURFACE: [
+        (CLEAN, "None"),
+        ("line", "One faint print line"),
+        ("scratch", "Light scratch"),
+        ("dent", "Dent or crease"),
+    ],
+}
+
+
 def _result_field(label):
     """Empty until that side of the card has been measured."""
     return models.FloatField(label, null=True, blank=True)
 
 
 class CenteringCheck(models.Model):
-    """Border widths measured from photos of one collection item's card.
+    """Border widths measured from photos of one collection item's card, and
+    what its owner saw by eye.
 
     Widths are in millimetres. A ratio is the wider border's share of the pair,
     so 55 means 55/45. Passing or failing isn't stored, because it depends on
@@ -141,6 +174,17 @@ class CenteringCheck(models.Model):
     back_left_right = _result_field("back left/right ratio")
     back_top_bottom = _result_field("back top/bottom ratio")
 
+    # The self check. Empty until answered, and counted as clean until then.
+    corners = models.CharField(
+        max_length=10, blank=True, choices=FLAW_ANSWERS[FlawArea.CORNERS]
+    )
+    edges = models.CharField(
+        max_length=10, blank=True, choices=FLAW_ANSWERS[FlawArea.EDGES]
+    )
+    surface = models.CharField(
+        max_length=10, blank=True, choices=FLAW_ANSWERS[FlawArea.SURFACE]
+    )
+
     class Meta:
         ordering = ["-checked_at"]
         constraints = [
@@ -151,6 +195,11 @@ class CenteringCheck(models.Model):
 
     def __str__(self):
         return f"{self.item.card.name}, {self.checked_at:%Y-%m-%d %H:%M}"
+
+    @property
+    def answers(self):
+        """{area: the picked answer, or "" if it hasn't been}."""
+        return {area: getattr(self, area) for area in FlawArea.values}
 
 
 class PriceSnapshot(models.Model):
@@ -241,6 +290,51 @@ class CenteringStandard(models.Model):
 
     def __str__(self):
         return f"{self.company} {self.grade.normalize():f}"
+
+
+class FlawRule(models.Model):
+    """The best grade one company gives a card with a certain flaw."""
+
+    company = models.CharField(max_length=10, choices=GradingCompany)
+    area = models.CharField(max_length=10, choices=FlawArea)
+    answer = models.CharField(
+        max_length=10,
+        help_text="corners and edges: small or worn. surface: line, scratch or dent.",
+    )
+    best_grade = models.DecimalField(
+        max_digits=3,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="Leave blank if it's below the lowest grade we list.",
+    )
+    reason = models.CharField(max_length=200)
+    source_url = models.URLField("source link", max_length=500)
+    date_checked = models.DateField()
+
+    class Meta:
+        ordering = ["company", "area", "answer"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "area", "answer"], name="unique_flaw_rule"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company} {self.area}: {self.answer_label}"
+
+    @property
+    def answer_label(self):
+        """The words on the button that picks this flaw."""
+        return dict(FLAW_ANSWERS.get(self.area, [])).get(self.answer, self.answer)
+
+    def clean(self):
+        flaws = [value for value, _ in FLAW_ANSWERS.get(self.area, []) if value != CLEAN]
+        if self.area and self.answer not in flaws:
+            raise ValidationError(
+                {"answer": f"For {self.area}, use one of: {', '.join(flaws)}."}
+            )
 
 
 class GradingFee(models.Model):

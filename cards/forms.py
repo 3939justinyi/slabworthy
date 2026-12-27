@@ -4,7 +4,7 @@ from django import forms
 from PIL import Image
 
 from . import look, photo_rules
-from .models import CenteringCheck, CollectionItem, Variant
+from .models import FLAW_ANSWERS, CenteringCheck, CollectionItem, FlawArea, Variant
 from .queries import SHORT_SORT_NAMES, SORT_CHOICES
 
 
@@ -119,6 +119,18 @@ class LabelForm(forms.Form):
     """The optional name of the copy a check was made on."""
 
     label = forms.CharField(max_length=CenteringCheck.LABEL_LENGTH, required=False)
+
+
+class SelfCheckForm(forms.Form):
+    """The self check's three questions. Any of them may be unanswered yet."""
+
+    corners = forms.ChoiceField(
+        choices=FLAW_ANSWERS[FlawArea.CORNERS], required=False
+    )
+    edges = forms.ChoiceField(choices=FLAW_ANSWERS[FlawArea.EDGES], required=False)
+    surface = forms.ChoiceField(
+        choices=FLAW_ANSWERS[FlawArea.SURFACE], required=False
+    )
 
 
 class OrderForm(forms.Form):

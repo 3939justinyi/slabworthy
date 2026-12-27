@@ -606,8 +606,45 @@ details.rules li { margin-bottom: 4px; list-style: disc; }
   box-shadow: 0 0 0 2px var(--mark-edge);
 }
 
-/* The answer: the one panel that's the opposite of the page. It and the folds
-   are a little wider than the column around them. */
+/* ---- The self check ---- */
+.look { margin: 30px 0 14px; }
+.look h2 { margin: 0; line-height: 1.25; }
+.look p { margin: 4px 0 0; color: var(--soft); }
+.asks { margin: 0 -10px; border-radius: 16px; background: var(--panel); }
+.asks fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 14px 16px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.asks fieldset:first-of-type { border-top: 0; }
+/* A floated legend sits inside the fieldset like any other line. */
+.asks legend { float: left; width: 100%; margin: 0 0 10px; padding: 0; }
+.asks legend strong { display: block; color: var(--strong); font-size: 1.13rem; }
+.picks { clear: both; display: flex; flex-wrap: wrap; gap: 6px; }
+.asks label.pick {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 22px;
+  background: var(--chip);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.asks .pick input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.asks .pick:has(input:checked) { background: var(--pick); color: var(--on-pick); }
+.asks .pick:has(input:focus-visible) { outline: 3px solid var(--mint); outline-offset: 2px; }
+
+/* The answer: the one panel that's the opposite of the page. It, the self check
+   and the folds are a little wider than the column around them. */
 .answer {
   margin: 28px -10px 0;
   padding: 18px;
@@ -616,7 +653,24 @@ details.rules li { margin-bottom: 4px; list-style: disc; }
   color: var(--on-answer);
 }
 .answer p { margin: 0; color: inherit; } /* Pico colors paragraphs itself */
-.answer .question { color: var(--answer-soft); }
+.answer .question, .answer .because { color: var(--answer-soft); }
+.answer dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 4px 0 6px;
+  color: inherit; /* Pico colors lists itself */
+}
+.answer dt { color: var(--answer-soft); font-weight: 400; }
+.answer dd {
+  margin: 0;
+  font-size: 2.27rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.answer dd small { font-size: 0.93rem; letter-spacing: 0; }
+.answer hr { height: 1px; margin: 16px 0; border: 0; background: currentColor; opacity: 0.18; }
 .answer .verdict {
   margin: 2px 0 6px;
   font-size: 1.87rem;

@@ -32,7 +32,13 @@ from . import (
     tcgdex,
     worth,
 )
-from .collection import add_to_collection, save_centering, save_label, update_item
+from .collection import (
+    add_to_collection,
+    save_answers,
+    save_centering,
+    save_label,
+    update_item,
+)
 from .demo import (
     PHOTO_CARD,
     TooManyDemos,
@@ -48,12 +54,20 @@ from .forms import (
     LabelForm,
     OrderForm,
     PhotoForm,
+    SelfCheckForm,
     too_large_message,
 )
-from .models import CenteringCheck
+from .models import FLAW_ANSWERS, CenteringCheck, FlawArea
 from .security import client_ip
 
 POCKETS_A_PAGE = 9  # in the binder
+
+# What the self check asks about each area.
+FLAW_QUESTIONS = {
+    FlawArea.CORNERS: "Are all four sharp, front and back?",
+    FlawArea.EDGES: "Any white showing along the back?",
+    FlawArea.SURFACE: "Tilt it under the light. Any marks?",
+}
 
 
 def healthz(request):
@@ -216,9 +230,12 @@ def item_page(request, pk):
         return redirect(_item_url(kept.pk, _return_url(request)))
     history = queries.centering_history(item)
     standards = queries.centering_standards()
+    rules = queries.flaw_rules()
     for entry in history:
         sides = dict(entry["sides"])
-        entry["result"] = _result(request, item, sides, standards)
+        entry["result"] = _result(
+            request, item, entry["check"], sides, standards, rules
+        )
     context = {
         "item": item,
         "form": form,
@@ -293,7 +310,14 @@ def centering_side(request, pk, side):
         "result": result,
         "saved": sides[side],
         # The result takes both sides, so each upload replaces it too.
-        "shown": _result(request, item, sides, queries.centering_standards()),
+        "shown": _result(
+            request,
+            item,
+            check,
+            sides,
+            queries.centering_standards(),
+            queries.flaw_rules(),
+        ),
         "thin_top": item.card.supertype in grading.THIN_TOP,
         "swap_result": True,
         "use_sample": use_sample,
@@ -331,11 +355,11 @@ def _uploaded_photo(request):
     return form.cleaned_data["photo"], ""
 
 
-def _result(request, item, sides, standards):
+def _result(request, item, check, sides, standards, rules):
     """What _result.html shows for one check, or None if nothing was measured.
 
-    sides is {"front": Centering or None, "back": the same}. Grades and the
-    grading answer take both.
+    sides is {"front": Centering or None, "back": the same}, as saved on check.
+    Grades, the self check and the grading answer take both.
     """
     missing = [side for side, found in sides.items() if found is None]
     if len(missing) == len(sides):
@@ -343,40 +367,69 @@ def _result(request, item, sides, standards):
     shown = {"rulers": result.rulers(sides, item.card.supertype, standards)}
     if missing:
         return shown | {"missing": missing[0]}
-    ceilings = grading.centering_ceilings(
-        sides["front"], sides["back"], item.card.supertype, standards
-    )
-    answers = graded.shown_unasked(
+    centered, ceilings = _ceilings(item, check, sides, standards, rules)
+    judged = graded.shown_unasked(
         item, ceilings, standards, any_age=is_demo(request.user)
     )
-    grading_part = _grading(request, ceilings, answers)
-    return shown | result.allowed(ceilings) | {"grading": grading_part}
+    # The heading and rulers are about centering. The rest counts the self check.
+    return shown | result.allowed(centered) | {
+        "questions": _questions(check),
+        "grading": _grading(request, check, ceilings, judged),
+    }
 
 
-def _grading(request, ceilings, answers, *, form=None, problem=""):
+def _ceilings(item, check, sides, standards, rules):
+    """(what the centering allows, what it and the self check allow)."""
+    centered = grading.centering_ceilings(
+        sides["front"], sides["back"], item.card.supertype, standards
+    )
+    return centered, grading.highest_ceilings(
+        centered, check.answers, rules, standards
+    )
+
+
+def _questions(check):
+    """The self check's questions, with what's been picked on this check."""
+    return [
+        {
+            "area": area.value,
+            "title": area.label,
+            "question": FLAW_QUESTIONS[area],
+            "choices": [
+                (value, label, getattr(check, area) == value)
+                for value, label in FLAW_ANSWERS[area]
+            ],
+        }
+        for area in FlawArea
+    ]
+
+
+def _grading(request, check, ceilings, judged, *, form=None, problem=""):
     """What _grading.html shows: the answer panel and the two folds under it.
 
-    answers is what graded.estimate returns, or None while there are none to
-    show. form holds other numbers for the order, once they've been sent.
+    ceilings is from grading.highest_ceilings. judged is what graded.estimate
+    returns, or None while there are no verdicts to show. form holds other
+    numbers for the order, once they've been sent.
     """
     by_company = {ceiling.company: ceiling for ceiling in ceilings}
     context = {
+        "highest": result.highest(ceilings, check.answers),
         "form": form or OrderForm(initial=asdict(worth.Order())),
         "problem": problem,
         "companies": [{"ceiling": ceiling} for ceiling in ceilings],
     }
     can_look_up = pricetracker.is_set_up() and not is_demo(request.user)
-    if answers:
-        first = answers["verdicts"][0]
-        date = answers["graded_date"]
+    if judged:
+        first = judged["verdicts"][0]
+        date = judged["graded_date"]
         context |= {
             "headline": result.headline(first),
             "reason": result.reason(first),
             "graded_date": date,
-            "raw": answers["raw"],
+            "raw": judged["raw"],
             "companies": [
                 {"ceiling": by_company[verdict.company], "verdict": verdict}
-                for verdict in answers["verdicts"]
+                for verdict in judged["verdicts"]
             ],
         }
         if date and can_look_up and graded.are_old(date):
@@ -390,6 +443,44 @@ def _grading(request, ceilings, answers, *, form=None, problem=""):
     return context
 
 
+def _visit(request):
+    """Which opening of the check page this is, or None if it isn't one."""
+    try:
+        return uuid.UUID(request.POST.get("visit", ""))
+    except ValueError:
+        return None
+
+
+def _checked_both_sides(request, pk):
+    """(item, visit, check, sides) for a request about one finished check.
+
+    A 404 for another user's card, or a check without both sides. None if the
+    request doesn't say which check.
+    """
+    item = get_object_or_404(queries.user_items(request.user), pk=pk)
+    visit = _visit(request)
+    if visit is None:
+        return None
+    check = queries.centering_check(item, visit)
+    sides = {
+        name: queries.saved_centering(check, name) for name in CenteringCheck.SIDES
+    }
+    if None in sides.values():
+        raise Http404("That check doesn't have both sides.")
+    return item, visit, check, sides
+
+
+def _grading_response(request, item, visit, check, ceilings, judged, **extra):
+    """The answer panel and its folds, to swap in where they were."""
+    context = {
+        "item": item,
+        "visit": visit,
+        "thin_top": item.card.supertype in grading.THIN_TOP,
+        "grading": _grading(request, check, ceilings, judged, **extra),
+    }
+    return render(request, "cards/_grading.html", context)
+
+
 @login_required
 @require_POST  # a lookup costs credits, so a link alone mustn't start one
 def graded_prices(request, pk):
@@ -400,32 +491,24 @@ def graded_prices(request, pk):
     for the order, and uses the saved prices. Problems are still a 200, because
     HTMX doesn't display error responses.
     """
-    item = get_object_or_404(queries.user_items(request.user), pk=pk)
-    visit = _visit(request)
-    if visit is None:
+    found = _checked_both_sides(request, pk)
+    if found is None:
         return HttpResponseBadRequest("Reload the page and try again.")
-    check = queries.centering_check(item, visit)
-    sides = {
-        name: queries.saved_centering(check, name) for name in CenteringCheck.SIDES
-    }
-    if None in sides.values():
-        raise Http404("That check doesn't have both sides.")
+    item, visit, check, sides = found
     standards = queries.centering_standards()
-    ceilings = grading.centering_ceilings(
-        sides["front"], sides["back"], item.card.supertype, standards
-    )
+    _, ceilings = _ceilings(item, check, sides, standards, queries.flaw_rules())
 
-    answers, form, problem = None, None, ""
+    judged, form, problem = None, None, ""
     if "cards" in request.POST:
         form = OrderForm(request.POST)
         if form.is_valid():
             order = worth.Order(**form.cleaned_data)
-            answers = graded.recalculate(item, ceilings, standards, order)
+            judged = graded.recalculate(item, ceilings, standards, order)
         else:
             problem = "Check the numbers below."
     else:
         try:
-            answers = graded.estimate(
+            judged = graded.estimate(
                 item,
                 ceilings,
                 standards,
@@ -442,24 +525,48 @@ def graded_prices(request, pk):
             problem = "Couldn't get graded prices just now. Try again in a minute."
         if problem:
             # What was on the page stays there.
-            answers = graded.shown_unasked(
+            judged = graded.shown_unasked(
                 item, ceilings, standards, any_age=is_demo(request.user)
             )
-    context = {
-        "item": item,
-        "visit": visit,
-        "thin_top": item.card.supertype in grading.THIN_TOP,
-        "grading": _grading(request, ceilings, answers, form=form, problem=problem),
-    }
-    return render(request, "cards/_grading.html", context)
+    return _grading_response(
+        request, item, visit, check, ceilings, judged, form=form, problem=problem
+    )
 
 
-def _visit(request):
-    """Which opening of the check page this is, or None if it isn't one."""
-    try:
-        return uuid.UUID(request.POST.get("visit", ""))
-    except ValueError:
-        return None
+@login_required
+@require_POST
+def self_check(request, pk):
+    """Save what was just picked, and return the answer panel to match.
+
+    It never looks anything up: a lookup already saved every grade we list, so
+    the saved prices cover whatever grade an answer leads to.
+    """
+    found = _checked_both_sides(request, pk)
+    if found is None:
+        return HttpResponseBadRequest("Reload the page and try again.")
+    item, visit, check, sides = found
+    answers = SelfCheckForm(request.POST)
+    if not answers.is_valid():
+        return HttpResponseBadRequest("Pick one of the answers shown.")
+    save_answers(check, answers.cleaned_data)
+    standards = queries.centering_standards()
+    _, ceilings = _ceilings(item, check, sides, standards, queries.flaw_rules())
+
+    # The page sends the order's numbers along, so a tap doesn't undo them.
+    order, form = worth.Order(), None
+    sent = OrderForm(request.POST)
+    if "cards" in request.POST and sent.is_valid():
+        other = worth.Order(**sent.cleaned_data)
+        if other != order:
+            order, form = other, sent
+    judged = graded.shown_unasked(
+        item, ceilings, standards, any_age=is_demo(request.user)
+    )
+    if judged and form:
+        judged = graded.recalculate(item, ceilings, standards, order)
+    return _grading_response(
+        request, item, visit, check, ceilings, judged, form=form
+    )
 
 
 @login_required

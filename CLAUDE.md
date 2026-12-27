@@ -75,19 +75,34 @@ This is a portfolio project and the owner needs to be able to explain every file
   card and variant, with the same code and default numbers as the card's page,
   and goes by the company that page lists first. Only "Worth it" and "Only if it
   gets" make a note. No note when the graded prices are over 30 days old, and
-  opening the collection never looks anything up. It takes four queries however
+  opening the collection never looks anything up. It takes five queries however
   many entries there are
 - A check's result is one block (`cards/_result.html`): what the centering
   allows at PSA, with PSA's reason when it's held back, then the other
-  companies; a ruler for each ratio; the answer panel; each company's numbers
-  and the order form, folded (`cards/_grading.html`); and the label. A ruler's
+  companies; a ruler for each ratio; the self check; the answer panel; each
+  company's numbers and the order form, folded (`cards/_grading.html`); and the
+  label. The heading and rulers are about centering only. A ruler's
   blocks are PSA's limits from `CenteringStandard`, and grades with one limit
   share a block. Front rulers run from 50/50 to 75/25 and back ones to 100/0.
   A Trainer or Energy front has no blocks top to bottom and says so. A check with
   one side shows its two rulers only
 - A card's page shows its newest check in full and folds each older one to a line
-- The answer panel leads with the first company's answer, in the words My
-  Collection's notes use, and one sentence why. With graded prices from the last
+- The self check (`cards/_self_check.html`): corners, edges and surface, asked
+  once a check has both sides, sample checks too. Each tap posts that check's
+  form, saves the answers on `CenteringCheck` and swaps the answer panel. It
+  never looks anything up: a lookup already saved every grade we list. An
+  unanswered question counts as clean. It sends the order form's numbers along,
+  so a tap doesn't undo a Recalculate
+- A card's highest grade at a company is the lowest of what its centering allows
+  and what each picked flaw allows (`FlawRule`, edited in the admin; no best
+  grade means below the lowest we list). PSA also counts flaws: two hold a card
+  to an 8 and three to a 7 (`PSA_FLAWS_ALLOWED` in `grading.py`). The answer,
+  each company's numbers and the notes all use this grade, and the reason kept
+  is the one that holds that company lowest
+- The answer panel starts with each company's highest grade ("if the rest is
+  clean" until all three are answered) and why PSA's. Then the first company's
+  answer, in the words My Collection's notes use, and one sentence why. With
+  graded prices from the last
   30 days it shows without a tap, so the page and the note agree; over a week old
   they also get "Get new prices". With none, or older, there's "Show graded
   prices". Only those two buttons may spend credits: opening a page and
@@ -168,9 +183,9 @@ This is a portfolio project and the owner needs to be able to explain every file
   the upload limits. Change the rules only here
 - `cards/photo_check.py`: measures one uploaded photo and draws the lines on
   it, and on a straightened copy of the card for the check page, all in memory
-- `cards/grading.py`: the highest grade a card's centering allows at each
-  company. The limits and fees are the `CenteringStandard` and `GradingFee`
-  models, edited in the admin
+- `cards/grading.py`: the highest grade a card can get at each company, from its
+  centering and then its flaws. The limits, flaw rules and fees are the
+  `CenteringStandard`, `FlawRule` and `GradingFee` models, edited in the admin
 - `evaluation/cards.csv`: the 29 physical cards for judging the centering check,
   with whether each is in a sleeve. Sleeved cards are tested on fronts only. `photos.csv` beside it names
   their phone photos and which way each card's top points, and `sides.py` uses

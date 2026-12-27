@@ -5,6 +5,7 @@ from .models import (
     Card,
     CenteringStandard,
     CollectionItem,
+    FlawRule,
     GradingFee,
     PhotoReading,
     PokemonType,
@@ -51,6 +52,16 @@ class CenteringStandardAdmin(admin.ModelAdmin):
         "date_checked",
     ]
     list_filter = ["company"]
+
+
+@admin.register(FlawRule)
+class FlawRuleAdmin(admin.ModelAdmin):
+    list_display = ["company", "area", "flaw", "best_grade", "date_checked"]
+    list_filter = ["company", "area"]
+
+    @admin.display(description="answer", ordering="answer")
+    def flaw(self, rule):
+        return rule.answer_label
 
 
 @admin.register(GradingFee)

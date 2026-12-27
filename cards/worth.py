@@ -176,7 +176,7 @@ def _answer(grades, level, raw_price, near_mint, order):
     if raw_price is None:
         return CANT_SAY, "There's no raw price for this card."
     if not grades:
-        return CANT_SAY, "The centering is below the lowest grade checked here."
+        return CANT_SAY, "This card is below the lowest grade checked here."
     allowed = grades[0]
     if allowed.price is None:
         return CANT_SAY, f"No sales were found for {a_grade(allowed.grade)}."

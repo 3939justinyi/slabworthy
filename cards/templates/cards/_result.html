@@ -1,5 +1,5 @@
-{# One check's result: what the centering allows, a ruler for each ratio, and #}
-{# whether grading is worth it. With one side measured it's that side's rulers #}
+{# One check's result: what the centering allows, a ruler for each ratio, the #}
+{# self check and whether grading is worth it. With one side measured it's that side's rulers #}
 {# and what's still needed. Needs shown, item and visit. past is set for a #}
 {# check in the history, which can't take another photo. #}
 <section class="result">
@@ -32,6 +32,7 @@
   {% endfor %}
 </section>
 {% if shown.grading %}
+  {% include "cards/_self_check.html" %}
   <div aria-live="polite">
     {% include "cards/_grading.html" with grading=shown.grading %}
   </div>

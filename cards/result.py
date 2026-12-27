@@ -1,6 +1,6 @@
 """The words and rulers that show one check's result.
 
-It turns a check's ratios, grades and grading answers into what the pages show,
+It turns a check's ratios, grades and grading verdicts into what the pages show,
 so that both pages say the same thing and it can be tested without one. Nothing
 is measured or judged here, and nothing touches the database.
 """
@@ -11,7 +11,7 @@ from itertools import groupby
 from django.template.defaultfilters import floatformat
 
 from . import grading, worth
-from .models import GradingCompany
+from .models import CLEAN, GradingCompany
 
 # A ruler runs from 50/50 to here. No front limit is looser than 75/25, and back
 # limits go much further.
@@ -144,6 +144,38 @@ def _and(phrases):
     if len(phrases) < 2:
         return "".join(phrases)
     return f"{', '.join(phrases[:-1])} and {phrases[-1]}"
+
+
+def highest(ceilings, answers):
+    """The top of the answer panel: each company's highest grade, and why PSA's.
+
+    ceilings is what grading.highest_ceilings returned, in the order the pages
+    list companies, and answers {area: the picked answer or ""}.
+    """
+    picked = [answer for answer in answers.values() if answer]
+    finished = len(picked) == len(answers)
+    psa = ceilings[0]
+    if not picked:
+        because = "Answer the three questions to see what else holds it back."
+    elif psa.held_by:
+        because = f"{short(psa)}. {psa.held_by}".replace("below", "Below", 1)
+    elif any(answer != CLEAN for answer in picked):
+        because = f"{short(psa)}. What you picked doesn't hold it lower."
+    else:
+        more = "" if finished else " so far"
+        because = f"{short(psa)}. Nothing you picked{more} holds it back."
+    return {
+        "title": "Highest grade now" if finished else "Highest grade, if the rest is clean",
+        "grades": [
+            {
+                "company": ceiling.company,
+                "below": ceiling.grade is None,
+                "grade": _number(ceiling.lowest if ceiling.grade is None else ceiling.grade),
+            }
+            for ceiling in ceilings
+        ],
+        "because": because,
+    }
 
 
 def headline(verdict):

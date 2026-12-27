@@ -277,7 +277,7 @@ def test_pages_say_what_the_grades_leave_out(client, item, page_of):
 
     page = page_of(client, item)
 
-    assert "corners, edges and surface count too" in page
+    assert "by the centering and by what you" in page
     assert "TAG&#x27;s Pristine 10" in page or "TAG's Pristine 10" in page
     assert "thinner top border" not in page
 
