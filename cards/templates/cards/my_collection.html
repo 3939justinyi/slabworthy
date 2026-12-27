@@ -14,6 +14,9 @@
           {{ value.unpriced }} card{{ value.unpriced|pluralize }} with no price left out.
         {% endif %}
       </p>
+      {% if graded_count %}
+        <p class="see-graded"><a href="{% url 'graded_cards' %}">See how your {% if graded_count == 1 %}graded card{% else %}{{ graded_count }} graded cards{% endif %} did</a></p>
+      {% endif %}
     {% endif %}
   </div>
 

@@ -43,6 +43,7 @@ urlpatterns = [
         views.remove_grade,
         name="remove_grade",
     ),
+    path("graded-cards/", views.graded_cards, name="graded_cards"),
     path("cards/add/", views.add_card_search, name="add_card_search"),
     path("cards/search/", views.card_search_results, name="card_search"),
     path("cards/from-photo/", views.card_from_photo, name="card_from_photo"),

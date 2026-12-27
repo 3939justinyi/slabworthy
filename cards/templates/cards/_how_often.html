@@ -1,0 +1,42 @@
+{# How often the app was right about the signed-in person's graded cards. Needs #}
+{# record, from views._how_often. #}
+<section class="record">
+  <h2>How often the app was right</h2>
+  {% if record.any_sample %}<p class="made-up">Sample results are made up.</p>{% endif %}
+  <div class="stats">
+    <p><strong>{{ record.held }} of {{ record.total }}</strong>graded no higher than the app allowed</p>
+    <p><strong>{{ record.exact }} of {{ record.total }}</strong>got exactly the highest grade it gave</p>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{% if record.all_sample %}Sample results{% else %}Card{% endif %}</th>
+        <th scope="col">App's highest</th>
+        <th scope="col">Real grade</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in record.rows %}
+        {% with item=row.centering_check.item %}
+          <tr>
+            <th scope="row">
+              <a href="{% url 'item' item.pk %}">
+                {% if item.card.image_url %}
+                  <img src="{{ item.card.image_url }}/low.webp" alt="" width="30" height="42" loading="lazy">
+                {% else %}
+                  <span class="no-image"></span>
+                {% endif %}
+                <span>{{ item.card.name }}{% if row.centering_check.is_sample and not record.all_sample %} <span class="sample-tag">Sample</span>{% endif %}</span>
+              </a>
+            </th>
+            <td>{{ row.app_said }}{% if row.centering_only %}<small>centering only</small>{% endif %}</td>
+            <td><span class="chip {{ row.outcome }}">{{ row.chip }}</span> {{ row.outcome }}</td>
+          </tr>
+        {% endwith %}
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if record.more %}
+    <p class="all"><a href="{% url 'graded_cards' %}">See all {{ record.total }} graded cards</a></p>
+  {% endif %}
+</section>

@@ -219,6 +219,13 @@ def saved_grade(check):
     return getattr(check, "real_grade", None)
 
 
+def real_grades(user):
+    """The user's graded cards, newest first, each with its check and card."""
+    return RealGrade.objects.filter(
+        centering_check__item__user=user
+    ).select_related("centering_check__item__card")
+
+
 def has_checked(user):
     """Whether the user has a saved check of their own. Sample ones don't count."""
     return CenteringCheck.objects.filter(item__user=user, is_sample=False).exists()

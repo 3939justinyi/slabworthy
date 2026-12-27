@@ -16,4 +16,5 @@
 
 {% block content %}
   {% include "cards/_came_back_picker.html" %}
+  {% if record %}{% include "cards/_how_often.html" %}{% endif %}
 {% endblock %}

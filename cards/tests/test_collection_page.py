@@ -170,7 +170,7 @@ def test_query_count_does_not_grow_with_the_collection(
 
     # Session, user, types, the page's two, total and summary, then five for the
     # notes: checks, graded prices, limits, flaw rules and fees. However many rows.
-    with django_assert_max_num_queries(13):
+    with django_assert_max_num_queries(14):
         client.get(URL)
 
 

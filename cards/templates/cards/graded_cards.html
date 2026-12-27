@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Graded cards{% endblock %}
+
+{% block content %}
+  <p class="trail"><a href="{% url 'my_collection' %}">← My Collection</a></p>
+  <div class="graded-title">
+    <h1>Graded cards</h1>
+    <p>What came back, next to what the app said</p>
+  </div>
+  {% if record %}
+    {% include "cards/_how_often.html" %}
+  {% else %}
+    <p class="waiting">Nothing is back yet. When a graded card comes back, open its page and add its grade.</p>
+  {% endif %}
+{% endblock %}

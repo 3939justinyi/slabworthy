@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from cards import real_grade
 from cards.collection import remove_real_grade, save_real_grade, update_item
@@ -279,7 +280,7 @@ def test_before_a_grade_is_picked(client, ash, item):
         "10", "9", "8.5", "8", "7.5", "7", "lower",
     ]
     assert chip(page) == "PSA ?"
-    assert "Remove this grade" not in page
+    assert "Remove this grade" not in page and "How often" not in page
     assert f'href="{reverse("item", args=[item.pk])}?next=' in page
     assert 'class="site-nav"' in page  # the bottom bar
 
@@ -331,7 +332,7 @@ def test_saving_stays_on_the_page(client, ash, item):
     assert f"<p>Saved {today:%b} {today.day}, {today.year}</p>" in page
     assert "The app&#x27;s highest was a PSA 10, so its limit held." in page
     assert chip(page) == "PSA 9" and picked(page, "grade") == ["9"]
-    assert "Remove this grade" in page
+    assert "Remove this grade" in page and "How often the app was right" in page
 
 
 def test_lower_is_saved_as_no_grade(client, ash, item):
@@ -400,12 +401,14 @@ def test_someone_elses_check_is_not_found(client, django_user_model, item):
     ):
         assert response.status_code == 404
     assert RealGrade.objects.get().grade == 9
+    assert "Pikachu" not in page_of(client, reverse("graded_cards"))
 
 
 def test_it_needs_a_login(client, item):
     check = checked(item)
 
-    assert client.get(url_of(check)).status_code == 302
+    for url in (url_of(check), reverse("graded_cards")):
+        assert client.get(url).status_code == 302
 
 
 @pytest.mark.parametrize("side", ["front", "back"])
@@ -415,3 +418,86 @@ def test_a_check_with_one_side_has_no_page(client, ash, item, side):
     assert client.get(url_of(check)).status_code == 404
     assert client.post(url_of(check), {"company": "PSA", "grade": "9"}).status_code == 404
     assert not RealGrade.objects.exists()
+
+
+# Graded cards.
+
+
+def graded(user, name, company, grade, **answers):
+    """One more graded card, saved after the ones before it."""
+    item = add(user, name)
+    save_real_grade(checked(item, **answers), company, grade and Decimal(grade))
+    return item
+
+
+def rows(page):
+    """[(name, app's highest, real grade)] from the table."""
+    body = page.split("<tbody>")[1].split("</tbody>")[0]
+    found = []
+    for row in body.split("<tr>")[1:]:
+        cells = [strip_tags(c).strip() for c in row.split("</t")[:3]]
+        found.append(tuple(" ".join(c.split()) for c in cells))
+    return found
+
+
+def test_it_says_how_often_the_app_was_right(client, ash):
+    first = graded(ash, "Abra", "PSA", "10")  # exactly its highest
+    graded(ash, "Bulbasaur", "PSA", "9", corners="small")  # higher
+    graded(ash, "Cubone", "PSA", "9")  # lower
+    graded(ash, "Ditto", "Beckett", "10", corners="none")  # the same, rounded
+
+    page = page_of(client, reverse("graded_cards"))
+
+    assert "<strong>3 of 4</strong>graded no higher than the app allowed" in page
+    assert "<strong>2 of 4</strong>got exactly the highest grade it gave" in page
+    assert [row[0] for row in rows(page)] == ["Ditto", "Cubone", "Bulbasaur", "Abra"]
+    assert f'<a href="{reverse("item", args=[first.pk])}">' in page
+    assert "Sample" not in page
+
+
+def test_it_says_when_only_the_centering_was_judged(client, ash):
+    graded(ash, "Abra", "PSA", "9")
+    graded(ash, "Cubone", "PSA", "9", edges="none")
+
+    page = page_of(client, reverse("graded_cards"))
+
+    assert page.count("centering only") == 1
+    assert "PSA 10<small>centering only</small>" in page.split("Abra")[1]
+
+
+def test_another_persons_cards_arent_counted(client, ash, django_user_model):
+    graded(django_user_model.objects.create_user(username="gary"), "Eevee", "PSA", "9")
+
+    page = page_of(client, reverse("graded_cards"))
+
+    assert "Nothing is back yet." in page and "Eevee" not in page
+
+
+def test_it_came_back_lists_the_newest_four(client, ash):
+    for name in ("Abra", "Bulbasaur", "Cubone", "Ditto"):
+        item = graded(ash, name, "PSA", "9")
+    page = page_of(client, url_of(item.centering_checks.get()))
+
+    assert len(rows(page)) == 4 and "graded cards</a>" not in page
+
+    newest = graded(ash, "Eevee", "PSA", "9")
+    page = page_of(client, url_of(newest.centering_checks.get()))
+
+    assert [row[0] for row in rows(page)] == ["Eevee", "Ditto", "Cubone", "Bulbasaur"]
+    assert "<strong>5 of 5</strong>" in page  # every card is counted
+    assert f'href="{reverse("graded_cards")}">See all 5 graded cards</a>' in page
+    assert len(rows(page_of(client, reverse("graded_cards")))) == 5
+
+
+def test_my_collection_links_to_it_once_there_is_one(client, ash, item):
+    link = f'href="{reverse("graded_cards")}"'
+    assert link not in page_of(client, reverse("my_collection"))
+
+    save_real_grade(checked(item), "PSA", Decimal(9))
+    assert "See how your graded card did</a>" in page_of(
+        client, reverse("my_collection")
+    )
+
+    graded(ash, "Eevee", "PSA", "9")
+    page = page_of(client, reverse("my_collection"))
+    assert f"{link}>See how your 2 graded cards did</a>" in page

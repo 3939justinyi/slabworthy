@@ -48,6 +48,7 @@
   --label-line: light-dark(#e2dbe8, transparent); /* The edge of a slab's white label */
   --glare: light-dark(rgba(255,255,255,0.45), rgba(255,255,255,0.3)); /* The shine across a card pocket */
   --slab-label: #ffffff; /* A slab's label, the same in both modes */
+  --miss: light-dark(#c81e4a, #ff8fa8); /* The edge of a real grade that was higher than the app allowed */
   /* The guide's pictures of flaws, the same in both modes. */
   --art-ground: #e4f8f1; /* Behind the card */
   --art-shade: #17584a; /* The card's edge, and a scratch */
@@ -991,6 +992,83 @@ main details.why > summary { min-height: 44px; font-weight: 600; }
 .enter button.save-grade { min-height: 52px; margin: 12px 0 0; border-radius: 26px; }
 .remove-grade { margin: 0; }
 
+/* ---- Graded cards ---- */
+.graded-title { margin-top: 12px; }
+.graded-title h1 { --pico-font-size: 2.4rem; margin: 0; }
+.graded-title p { margin: 6px 0 0; color: var(--soft); }
+.record {
+  margin: 26px -10px 0;
+  padding: 20px 18px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.record h2 { --pico-font-size: 1.4rem; margin: 0; line-height: 1.25; }
+.record p { margin: 0; }
+.record p.made-up { margin-top: 2px; color: var(--soft); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 10px 0 20px; }
+.stats p { color: var(--soft); line-height: 1.35; }
+.stats strong {
+  display: block;
+  color: var(--strong);
+  font-size: 2.67rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.record table { width: 100%; margin: 0; border-collapse: collapse; }
+/* Pico gives cells the page's color, which would show on the panel. */
+.record th, .record td {
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+.record thead th {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--soft);
+  font-size: 0.87rem;
+  font-weight: 600;
+}
+.record th:first-child { width: 46%; padding-right: 6px; }
+.record th:nth-child(2) { width: 27%; }
+.record td small { display: block; color: var(--soft); font-size: 0.87rem; }
+.record tbody tr:last-child > * { padding-bottom: 0; }
+.record tbody a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--strong);
+  font-weight: 700;
+  text-decoration: none;
+}
+.record tbody a span { min-width: 0; overflow-wrap: anywhere; }
+.record img, .record .no-image { flex: none; width: 30px; height: 42px; }
+.record td:last-child { color: var(--soft); font-size: 0.87rem; white-space: nowrap; }
+.chip {
+  display: inline-block;
+  min-width: 36px;
+  box-sizing: border-box;
+  margin-right: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: 900;
+  text-align: center;
+}
+.chip.same { background: var(--mint); color: var(--ink); }
+.chip.higher { background: none; box-shadow: inset 0 0 0 2px var(--miss); }
+.record .all { margin-top: 8px; }
+.record .all a { display: inline-block; padding: 12px 0; color: var(--text); }
+
 /* ---- My Collection ---- */
 .for-screen-readers {
   position: absolute;
@@ -1039,6 +1117,8 @@ main details.why > summary { min-height: 44px; font-weight: 600; }
 .last-two .name { flex: 1 1 0; width: 0; }
 .last-two .more { white-space: nowrap; }
 .price-note { margin: 8px 0 0; color: var(--soft); font-size: 0.87rem; }
+.see-graded { margin: 0; }
+.see-graded a { display: inline-block; margin: -4px 0 -12px; padding: 12px 0; color: var(--text); }
 
 /* Search, the tabs and the sort control. */
 .collection-form, .collection-form > label { margin: 0; }

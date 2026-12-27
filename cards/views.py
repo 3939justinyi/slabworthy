@@ -68,6 +68,7 @@ from .models import FLAW_ANSWERS, CenteringCheck, FlawArea, GradingCompany
 from .security import client_ip
 
 POCKETS_A_PAGE = 9  # in the binder
+NEWEST_GRADES = 4  # shown under the form on It came back
 
 # What the self check asks about each area.
 FLAW_QUESTIONS = {
@@ -189,6 +190,7 @@ def my_collection(request):
             context["photo_item"] = queries.card_item(request.user, PHOTO_CARD)
             context["can_read_photos"] = claude.is_set_up()
         context["value"] = queries.collection_value(request.user)
+        context["graded_count"] = queries.real_grades(request.user).count()
         response = render(request, "cards/my_collection.html", context)
     if asked:
         look.remember(response, look.VIEW_COOKIE, asked)
@@ -672,6 +674,7 @@ def came_back(request, pk, visit):
     } | _picker(request, saved, standards)
     if request.headers.get("HX-Request"):
         return render(request, "cards/_came_back_picker.html", context)
+    context["record"] = _how_often(request.user, newest=NEWEST_GRADES)
     return render(request, "cards/came_back.html", context)
 
 
@@ -718,6 +721,35 @@ def remove_grade(request, pk, visit):
     item, check = _checked_card(request, pk, visit)
     remove_real_grade(check)
     return redirect(_came_back_url(item, visit, _return_url(request)))
+
+
+def _how_often(user, newest=None):
+    """What _how_often.html shows about the user's graded cards, or None with
+    none. newest is how many rows to list, if not all of them.
+    """
+    grades = list(queries.real_grades(user))
+    if not grades:
+        return None
+    held, exact, total = real_grade.how_often(grade.outcome for grade in grades)
+    samples = [grade.centering_check.is_sample for grade in grades]
+    rows = grades[:newest]
+    return {
+        "held": held,
+        "exact": exact,
+        "total": total,
+        "rows": rows,
+        "more": total > len(rows),
+        "any_sample": any(samples),
+        "all_sample": all(samples),
+    }
+
+
+@login_required
+@never_cache
+def graded_cards(request):
+    """Every card that came back, and how often the app was right."""
+    context = {"record": _how_often(request.user)}
+    return render(request, "cards/graded_cards.html", context)
 
 
 @login_required

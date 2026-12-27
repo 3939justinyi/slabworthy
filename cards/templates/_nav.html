@@ -2,7 +2,7 @@
 {# It came back, which has a header of its own, both use it. #}
 {% with here=request.resolver_match.url_name %}
   <nav class="site-nav" aria-label="Main">
-    <a href="{% url 'my_collection' %}"{% if here == "my_collection" or here == "item" or here == "centering" or here == "came_back" %} aria-current="page"{% endif %}>Collection</a>
+    <a href="{% url 'my_collection' %}"{% if here == "my_collection" or here == "item" or here == "centering" or here == "came_back" or here == "graded_cards" %} aria-current="page"{% endif %}>Collection</a>
     <a class="add-card" href="{% url 'add_card_search' %}"{% if here == "add_card_search" or here == "add_card" %} aria-current="page"{% endif %}>{% include "icons/camera.html" %}Add card</a>
     <a href="{% url 'guide' %}"{% if here == "guide" %} aria-current="page"{% endif %}>Guide</a>
   </nav>
